@@ -119,8 +119,8 @@ def lddt(prediction_path:str, reference_path:str, radius:float=15.0, thresholds:
 
 def tm_score(prediction_path:str, reference_path:str):
     output = sp.run(["USalign", prediction_path, reference_path, "-mol", "RNA", "-TMscore", "1", "-outfmt", "2"], capture_output=True, text=True, check=True).stdout
-    TM_Score = float(output.split('\n')[1].split('\t')[2])
-    return TM_Score
+    TM_score = float(output.split('\n')[1].split('\t')[2])
+    return TM_score
 
 def ermsd(prediction_path:str, reference_path:str):
     eRMSD = barnaba.ermsd(reference_path, prediction_path).item()
@@ -143,7 +143,7 @@ def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/
     return MCQ
 
 class Context:
-    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": True, "lDDT": True, "TM-Score": True, "eRMSD": True, "INF": True, "DI": True, "MCQ": True}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
+    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "DI": -1, "MCQ": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
         self.atoms = {"phosphate": list(), "ribose": list(), "base": list(), "heavy": list()}
         self.frames = {"phosphate": {"centroid": list(), "plane": list(), "axis": list()}, "ribose": {"centroid": list(), "plane": list(), "axis": list()}, "base": {"centroid": list(), "plane": list(), "axis": list()}}
         for chain in reference.topology.chains():
@@ -177,10 +177,15 @@ class Context:
         self.pad = max_len - self.length
         self.scale = scale
         self.device = device
-        self.embedding = F.pad(embedding.to(device), (0, 0, 0, self.pad), mode="constant", value=0.0).permute(1, 0) # (..., max_len)
+        self.embedding = F.pad(embedding.to(device), (0, 0, 0, self.pad), mode="constant", value=0.0) # (max_len, dim_embed)
         self.mask = torch.tensor([False] * self.length + [True] * self.pad, dtype=torch.bool, device=device, requires_grad=False)  # (max_len,), actual data is False, padding is True
         self.reference = reference
         self.metrics = metrics
+    
+    def rewards(self, this_metrics:dict[str,float], next_metrics:dict[str,float]):
+        rewards = [scale * (next_metrics[metric] - this_metrics[metric]) for metric, scale in self.metrics.items()]
+        rewards = torch.tensor(rewards, dtype=torch.float, requires_grad=False)
+        return rewards
         
     def interface(self, snapshot:mm.State):
         positions = snapshot.getPositions(asNumpy=True).value_in_unit(unit.angstrom)
@@ -224,11 +229,11 @@ class Interface:
             logarithm(self.attitudes["ribose"]),
             logarithm(self.attitudes["base"])
         ], dim=-1) # (N, 27)
-        state = F.pad(state, (0, 0, 0, self.context.pad), mode='constant', value=0.0).transpose(0, 1)  # (27, max_len)
+        state = F.pad(state, (0, 0, 0, self.context.pad), mode='constant', value=0.0)  # (max_len, 27)
         return state
     
     def action(self, action:torch.Tensor):
-        action = action.to(self.context.device).permute(1, 0)[:self.context.length]  # (N, 9)
+        action = action.to(self.context.device)[:self.context.length]  # (N, 9)
         action = {
             "phosphate": action[self.context.terms["phosphate"]["residue"],0:3] * self.context.scale / len(FRAMES["phosphate"]["centroid"]),  # (N, 3) evenly distribute force to all atoms in the residue
             "ribose": action[self.context.terms["ribose"]["residue"],3:6] * self.context.scale / len(FRAMES["ribose"]["centroid"]),
@@ -247,15 +252,15 @@ class Interface:
             reference_path = f"{workspace}/reference.pdb"
             app.PDBFile.writeFile(self.context.reference.topology, self.context.reference.positions, file=reference_path)
             app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(asNumpy=True), file=prediction_path)
-            RMSD = rmsd(prediction_path, reference_path) if self.context.metrics["RMSD"] else 0.0
-            TM_Score = tm_score(prediction_path, reference_path) if self.context.metrics["TM-Score"] else 0.0
-            lDDT = lddt(prediction_path, reference_path) if self.context.metrics["lDDT"] else 0
-            eRMSD = ermsd(prediction_path, reference_path) if self.context.metrics["eRMSD"] else 0
-            INF, DI = inf(prediction_path, reference_path) if self.context.metrics["INF"] or self.context.metrics["DI"] else (0.0, 0.0)
-            MCQ = mcq(prediction_path, reference_path, workspace) if self.context.metrics["MCQ"] else 0.0
+            RMSD = rmsd(prediction_path, reference_path) if self.context.metrics["RMSD"] != 0.0 else 0.0
+            TM_score = tm_score(prediction_path, reference_path) if self.context.metrics["TM-score"] != 0.0 else 0.0
+            lDDT = lddt(prediction_path, reference_path) if self.context.metrics["lDDT"] != 0.0 else 0
+            eRMSD = ermsd(prediction_path, reference_path) if self.context.metrics["eRMSD"] != 0.0 else 0
+            INF, DI = inf(prediction_path, reference_path) if self.context.metrics["INF"] != 0.0 or self.context.metrics["DI"] != 0.0 else (0.0, 0.0)
+            MCQ = mcq(prediction_path, reference_path, workspace) if self.context.metrics["MCQ"] != 0.0 else 0.0
             metrics["RMSD"] = RMSD
             metrics["lDDT"] = lDDT
-            metrics["TM-Score"] = TM_Score
+            metrics["TM-score"] = TM_score
             metrics["eRMSD"] = eRMSD
             metrics["INF"] = INF
             metrics["DI"] = DI

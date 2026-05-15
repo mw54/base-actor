@@ -67,7 +67,7 @@ class Simulation:
     def observe(self, device:str):
         state = self.interface.state().to(device)
         metrics = self.interface.metrics()
-        logger.info(f"state observed, RMSD={metrics['RMSD']:.4f}, lDDT={metrics['lDDT']:.4f}, TM-score={metrics['TM-score']:.4f}, eRMSD={metrics['eRMSD']:.4f}, INF={metrics['INF']:.4f}, DI={metrics['DI']:.4f}, MCQ={metrics['MCQ']:.4f}")
+        logger.info(f"state observed, {', '.join([f'{k}={v:4f}' for k, v in metrics.items()])}")
         return state, metrics
     
     def apply(self, action:torch.Tensor):
@@ -86,10 +86,8 @@ def main(state_queue, action_queue, data_queue, worker_stop, source_structure, r
     simulation = Simulation(io.StringIO(source_structure), io.StringIO(reference_structure), io.BytesIO(embedding_tensor), formatter_params, device=device, **simulation_params)
     embedding = simulation.context.embedding.cpu()
     mask = simulation.context.mask.cpu()
-    next_state, next_metrics = simulation.observe("cpu")
+    this_state, this_metrics = simulation.observe("cpu")
     while not simulation.terminal:
-        this_state = next_state
-        this_metrics = next_metrics
         state_queue.put((embedding, this_state, mask))
         action, logprob = action_queue.get()
         try:
@@ -107,6 +105,7 @@ def main(state_queue, action_queue, data_queue, worker_stop, source_structure, r
                 "reward": rewards
             }
             data_queue.put(transition)
+            this_state, this_metrics = next_state, next_metrics
         except Exception as e:
             logger.error(e)
             break

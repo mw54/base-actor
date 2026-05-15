@@ -126,16 +126,32 @@ def ermsd(prediction_path:str, reference_path:str):
     eRMSD = barnaba.ermsd(reference_path, prediction_path).item()
     return eRMSD
 
-def inf(prediction_path:str, reference_path:str, eps:float=1e-2):
-    reference = RNA_normalizer.PDBStruct()
-    reference.load(reference_path)
-    prediction = RNA_normalizer.PDBStruct()
-    prediction.load(prediction_path)
-    comparer = RNA_normalizer.PDBComparer()
-    RMSD = comparer.rmsd(prediction, reference)
-    INF = comparer.INF(prediction, reference, type="ALL")
-    DI = RMSD / (INF + eps)
-    return INF, DI
+def inf(prediction_path:str, reference_path:str, RMSD:float, eps:float=1e-3):
+    prediction_stacks, prediction_pairs, _ = barnaba.annotate(prediction_path)
+    reference_stacks, reference_pairs, _ = barnaba.annotate(reference_path)
+    prediction = {
+        (residue[0], residue[1], interaction) 
+        for residue, interaction in zip(
+            prediction_pairs[0][0] + prediction_stacks[0][0],
+            prediction_pairs[0][1] + prediction_stacks[0][1]
+        )
+    }
+    reference = {
+        (residue[0], residue[1], interaction) 
+        for residue, interaction in zip(
+            reference_pairs[0][0] + reference_stacks[0][0],
+            reference_pairs[0][1] + reference_stacks[0][1]
+        )
+    }
+    TP = set.intersection(prediction, reference)
+    FP = prediction - reference
+    FN = reference - prediction
+    PPV = len(TP) / max(len(TP) + len(FP), eps)
+    STY = len(TP) / max(len(TP) + len(FN), eps)
+    INF = (PPV * STY)**0.5
+    DI = RMSD / max(INF, eps)
+    RI = RMSD * (1 - INF)
+    return INF, DI, RI
 
 def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/rl/packages/mcq4structures/mcq-cli/mcq-local"):
     output = sp.run([mcq_local, "-d", directory, "-t", reference_path, prediction_path], capture_output=True, text=True, check=True).stdout
@@ -143,7 +159,7 @@ def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/
     return MCQ
 
 class Context:
-    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "DI": -1, "MCQ": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
+    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1, "DI": -1, "RI": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
         self.atoms = {"phosphate": list(), "ribose": list(), "base": list(), "heavy": list()}
         self.frames = {"phosphate": {"centroid": list(), "plane": list(), "axis": list()}, "ribose": {"centroid": list(), "plane": list(), "axis": list()}, "base": {"centroid": list(), "plane": list(), "axis": list()}}
         for chain in reference.topology.chains():
@@ -201,21 +217,23 @@ class Interface:
     def __init__(self, context:Context, snapshot:mm.State, positions:torch.Tensor, velocities:torch.Tensor): # positions: (N, 3)
         self.context = context
         self.snapshot = snapshot
-        self.positions = F.pad(positions, (0, 0, 0, 1), mode='constant', value=0.0)  # (N+1, 3) for empty list indexing
-        self.velocities = F.pad(velocities, (0, 0, 0, 1), mode='constant', value=0.0)  # (N+1, 3)
+        self.positions = positions
+        self.velocities = velocities
 
-        self.origins = {key: self.positions[self.context.frames[key]["centroid"],].mean(dim=1) for key in self.context.frames}  # (L, 3)
-        self.drifts = {key: self.velocities[self.context.frames[key]["centroid"],].mean(dim=1) for key in self.context.frames}  # (L, 3)
+        positions = F.pad(positions, (0, 0, 0, 1), mode='constant', value=0.0)  # (N+1, 3) for empty list indexing
+        velocities = F.pad(velocities, (0, 0, 0, 1), mode='constant', value=0.0)  # (N+1, 3)
+        self.origins = {key: positions[self.context.frames[key]["centroid"],].mean(dim=1) for key in self.context.frames}  # (L, 3)
+        self.drifts = {key: velocities[self.context.frames[key]["centroid"],].mean(dim=1) for key in self.context.frames}  # (L, 3)
         self.attitudes = dict()
         for key, val in self.origins.items():
-            centered = self.positions[self.context.frames[key]["plane"],] - val[:,None,:]
+            centered = positions[self.context.frames[key]["plane"],] - val[:,None,:]
             normal = F.normalize(torch.cross(centered[:,:-1,:], centered[:,1:,:], dim=-1).sum(dim=1), p=2, dim=-1)  # (L, 3)
-            axis = (self.positions[self.context.frames[key]["axis"],] - val[:,None,:]).mean(dim=1)
+            axis = (positions[self.context.frames[key]["axis"],] - val[:,None,:]).mean(dim=1)
             axis = F.normalize(axis - normal * (normal * axis).sum(dim=-1, keepdim=True), p=2, dim=-1)  # (L, 3)
             binormal = F.normalize(torch.cross(normal, axis, dim=-1), p=2, dim=-1)  # (L, 3)
             self.attitudes[key] = torch.stack([axis, binormal, normal], dim=-1).transpose(1, 2)  # row major active rotation matrices (L, 3, 3)
 
-        self.heavy = self.positions[self.context.indices["heavy"],]
+        self.heavy = positions[self.context.indices["heavy"],]
     
     def state(self):
         state = torch.cat([
@@ -252,18 +270,17 @@ class Interface:
             reference_path = f"{workspace}/reference.pdb"
             app.PDBFile.writeFile(self.context.reference.topology, self.context.reference.positions, file=reference_path)
             app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(asNumpy=True), file=prediction_path)
-            RMSD = rmsd(prediction_path, reference_path) if self.context.metrics["RMSD"] != 0.0 else 0.0
-            TM_score = tm_score(prediction_path, reference_path) if self.context.metrics["TM-score"] != 0.0 else 0.0
-            lDDT = lddt(prediction_path, reference_path) if self.context.metrics["lDDT"] != 0.0 else 0
-            eRMSD = ermsd(prediction_path, reference_path) if self.context.metrics["eRMSD"] != 0.0 else 0
-            INF, DI = inf(prediction_path, reference_path) if self.context.metrics["INF"] != 0.0 or self.context.metrics["DI"] != 0.0 else (0.0, 0.0)
-            MCQ = mcq(prediction_path, reference_path, workspace) if self.context.metrics["MCQ"] != 0.0 else 0.0
-            metrics["RMSD"] = RMSD
-            metrics["lDDT"] = lDDT
-            metrics["TM-score"] = TM_score
-            metrics["eRMSD"] = eRMSD
-            metrics["INF"] = INF
-            metrics["DI"] = DI
-            metrics["MCQ"] = MCQ
-            
+            if ("RMSD" in self.context.metrics) or ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
+                metrics["RMSD"] = rmsd(prediction_path, reference_path)
+            if "TM-score" in self.context.metrics:
+                metrics["TM-score"] = tm_score(prediction_path, reference_path)
+            if "lDDT" in self.context.metrics:
+                metrics["lDDT"] = lddt(prediction_path, reference_path)
+            if "eRMSD" in self.context.metrics:
+                metrics["eRMSD"] = ermsd(prediction_path, reference_path)
+            if ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
+                metrics["INF"], metrics["DI"], metrics["RI"] = inf(prediction_path, reference_path, metrics["RMSD"])
+            if "MCQ" in self.context.metrics:
+                metrics["MCQ"] = mcq(prediction_path, reference_path, workspace)
+        metrics = {name: metrics[name] for name in self.context.metrics}
         return metrics

@@ -48,8 +48,8 @@ class Trainer:
         self.critic_optimizer = optim.AdamW(self.current_critic.parameters(), maximize=False, **critic_optim)
 
         # initialize gradient maxnorm
-        self.critic_maxnorm = 1.0
-        self.policy_maxnorm = 1.0
+        self.critic_maxnorm = 100.0
+        self.policy_maxnorm = 100.0
 
         # load checkpoint
         if checkpoint is not None:
@@ -83,12 +83,15 @@ class Trainer:
         torch.save(state_dict, path)
         logger.info(f"checkpoint saved, path={path}")
 
-    def compile(self, model_queue):
-        data = self.current_policy.state_dict()
-        buffer = io.BytesIO()
-        torch.save(data, buffer)
-        buffer.seek(0)
-        model_queue.put(buffer)
+    def compile(self, model_queue, target:bool=True, behavior:bool=True):
+        policy = self.current_policy.state_dict()
+        if target:
+            self.target_policy.load_state_dict(policy)
+        if behavior:
+            buffer = io.BytesIO()
+            torch.save(policy, buffer)
+            buffer.seek(0)
+            model_queue.put(buffer)
         logger.info('policy compiled and submitted')
 
     def register(self, data):
@@ -112,7 +115,7 @@ class Trainer:
             plt.close()
         logger.info("figures plotted")
 
-    def step(self, batch):
+    def step(self, batch, critic:bool=True, policy:bool=True):
         # projected policy and importance weighting
         current_mean, current_logstd = self.current_policy(batch["embedding"], batch["this_state"], batch["mask"])
         target_mean, target_logstd = self.target_policy(batch["embedding"], batch["this_state"], batch["mask"])
@@ -125,62 +128,73 @@ class Trainer:
         projected_logprob = agent.evaluate(batch["action"], projected_mean, projected_logstd, batch["mask"])
         importance = torch.exp(projected_logprob - batch["logprob"])
 
-        # forward passes
-        this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
-        with torch.no_grad():
-            next_values = self.target_critic(batch["embedding"], batch["next_state"], batch["mask"])
-            targets = batch["reward"] + self.gamma * next_values
-        errors = (this_values - targets)**2
-
-        # critic update
-        critic_loss = torch.mean(importance.detach().clamp(max=self.epsilon_critic) * errors)
-        self.critic_optimizer.zero_grad()
-        critic_loss.backward()
-        critic_gradnorm = nn.utils.clip_grad_norm_(self.current_critic.parameters(), max_norm=self.critic_maxnorm, error_if_nonfinite=True)
-        self.critic_optimizer.step()
-
-        # forward passes
-        with torch.no_grad():
-            this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
-            next_values = self.current_critic(batch["embedding"], batch["next_state"], batch["mask"])
-            advantage = batch["reward"] + self.gamma * next_values.min(dim=-1, keepdim=True).values - this_values.min(dim=-1, keepdim=True).values
-        divergence = sum(agent.divergence(current_mean, current_logstd, projected_mean.detach(), projected_logstd.detach(), batch["mask"]))
-        entropy = agent.entropy(current_mean, current_logstd, batch["mask"])
-
-        # policy update
-        policy_loss = torch.mean(importance.clamp(max=self.epsilon_policy) * advantage - self.alpha * divergence + self.beta * entropy)
-        self.policy_optimizer.zero_grad()
-        policy_loss.backward()
-        policy_gradnorm = nn.utils.clip_grad_norm_(self.current_policy.parameters(), max_norm=self.policy_maxnorm, error_if_nonfinite=True)
-        self.policy_optimizer.step()
-        
-        # update target networks
-        with torch.no_grad():
-            torch._foreach_lerp_(list(self.target_policy.parameters()), list(self.current_policy.parameters()), self.tau)
-            torch._foreach_lerp_(list(self.target_critic.parameters()), list(self.current_critic.parameters()), self.tau)
-            self.critic_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if critic_gradnorm > self.critic_maxnorm else (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
-            self.policy_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if policy_gradnorm > self.policy_maxnorm else  (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
-
         data = {
-            'critic_loss': critic_loss.item(),
-            'critic_gradnorm': critic_gradnorm.item(),
-            'critic_maxnorm': self.critic_maxnorm,
-            'policy_loss': policy_loss.item(),
-            'policy_gradnorm': policy_gradnorm.item(),
-            'policy_maxnorm': self.policy_maxnorm,
             'kl_mean': kl_mean.mean().item(),
             'kl_logstd': kl_logstd.mean().item(),
             'weight_mean': weight_mean.mean().item(),
             'weight_logstd': weight_logstd.mean().item(),
-            'value': this_values.mean().item(),
-            'target': targets.mean().item(),
-            'error': errors.mean().item(),
-            'probability': projected_logprob.mean().item(),
             'importance': importance.mean().item(),
-            'advantage': advantage.mean().item(),
-            'divergence': divergence.mean().item(),
-            'entropy': entropy.mean().item()
+            'probability': projected_logprob.mean().item()
         }
+
+        if critic:
+            # forward passes
+            this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
+            with torch.no_grad():
+                next_values = self.target_critic(batch["embedding"], batch["next_state"], batch["mask"])
+                targets = batch["reward"] + self.gamma * next_values
+            errors = (this_values - targets)**2
+
+            # critic update
+            critic_loss = torch.mean(importance.detach().clamp(max=self.epsilon_critic) * errors)
+            self.critic_optimizer.zero_grad()
+            critic_loss.backward()
+            critic_gradnorm = nn.utils.clip_grad_norm_(self.current_critic.parameters(), max_norm=self.critic_maxnorm, error_if_nonfinite=True)
+            self.critic_optimizer.step()
+
+             # update target networks
+            with torch.no_grad():
+                torch._foreach_lerp_(list(self.target_critic.parameters()), list(self.current_critic.parameters()), self.tau)
+                self.critic_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if critic_gradnorm > self.critic_maxnorm else (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
+
+            data.update({
+                'critic_loss': critic_loss.item(),
+                'critic_gradnorm': critic_gradnorm.item(),
+                'critic_maxnorm': self.critic_maxnorm,
+                'value': this_values.mean().item(),
+                'target': next_values.mean().item(),
+                'error': errors.mean().item(),
+            })
+
+        if policy:
+            # forward passes
+            with torch.no_grad():
+                this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
+                next_values = self.current_critic(batch["embedding"], batch["next_state"], batch["mask"])
+                advantage = batch["reward"] + self.gamma * next_values.min(dim=-1, keepdim=True).values - this_values.min(dim=-1, keepdim=True).values
+            divergence = sum(agent.divergence(current_mean, current_logstd, projected_mean.detach(), projected_logstd.detach(), batch["mask"]))
+            entropy = agent.entropy(current_mean, current_logstd, batch["mask"])
+
+            # policy update
+            policy_loss = torch.mean(importance.clamp(max=self.epsilon_policy) * advantage - self.alpha * divergence + self.beta * entropy)
+            self.policy_optimizer.zero_grad()
+            policy_loss.backward()
+            policy_gradnorm = nn.utils.clip_grad_norm_(self.current_policy.parameters(), max_norm=self.policy_maxnorm, error_if_nonfinite=True)
+            self.policy_optimizer.step()
+        
+            # update target networks
+            with torch.no_grad():
+                self.policy_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if policy_gradnorm > self.policy_maxnorm else  (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
+            
+            data.update({
+                'policy_loss': policy_loss.item(),
+                'policy_gradnorm': policy_gradnorm.item(),
+                'policy_maxnorm': self.policy_maxnorm,
+                'advantage': advantage.mean().item(),
+                'divergence': divergence.mean().item(),
+                'entropy': entropy.mean().item()
+            })
+
         self.register(data)
         return data
 

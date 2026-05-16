@@ -18,38 +18,29 @@ logging.basicConfig(
 logger = logging.getLogger('algorithm')
 
 class Trainer:
-    def __init__(self, policy_params, critic_params, policy_optim, critic_optim, alpha, beta, gamma, tau, delta_mean, delta_logstd, epsilon_critic, epsilon_policy, maxnorm_quantile, maxnorm_update, device, checkpoint=None):
+    def __init__(self, actor_params, critic_params, actor_optim, critic_optim, alpha, gamma, tau, expectile, device, checkpoint=None):
         # register constants
         self.alpha = alpha
-        self.beta = beta
         self.gamma = gamma
         self.tau = tau
-        self.delta_mean = delta_mean
-        self.delta_logstd = delta_logstd
-        self.epsilon_critic = epsilon_critic
-        self.epsilon_policy = epsilon_policy
-        self.maxnorm_quantile = maxnorm_quantile
-        self.maxnorm_update = maxnorm_update
+        self.expectile = expectile
         self.device = device
         self.history = dict()
 
         # initialize agent and target networks
-        self.current_policy = agent.Policy(**policy_params).to(device)
-        self.current_critic = agent.Critic(**critic_params).to(device)
-        self.target_policy = agent.Policy(**policy_params).to(device)
-        self.target_critic = agent.Critic(**critic_params).to(device)
-        self.target_policy.load_state_dict(self.current_policy.state_dict())
-        self.target_critic.load_state_dict(self.current_critic.state_dict())
-        self.target_policy.requires_grad_(False)
-        self.target_critic.requires_grad_(False)
+        self.actor = agent.Actor(**actor_params).to(device)
+        self.critics = agent.Critics(**critic_params).to(device)
+        self.targets = agent.Critics(**critic_params).to(device)
+        self.targets.load_state_dict(self.critics.state_dict())
+        self.targets.requires_grad_(False)
 
         # initialize optimizers
-        self.policy_optimizer = optim.AdamW(self.current_policy.parameters(), maximize=True, **policy_optim)
-        self.critic_optimizer = optim.AdamW(self.current_critic.parameters(), maximize=False, **critic_optim)
+        self.actor_optimizer = optim.AdamW(self.actor.parameters(), maximize=True, **actor_optim)
+        self.critic_optimizer = optim.AdamW(self.critics.parameters(), maximize=False, **critic_optim)
 
         # initialize gradient maxnorm
-        self.critic_maxnorm = 100.0
-        self.policy_maxnorm = 100.0
+        self.actor_norm = torch.tensor(1.0, dtype=torch.float, device=device, requires_grad=False)
+        self.critic_norm = torch.tensor(1.0, dtype=torch.float, device=device, requires_grad=False)
 
         # load checkpoint
         if checkpoint is not None:
@@ -58,41 +49,36 @@ class Trainer:
     def read(self, path):
         state_dict = torch.load(path, map_location=self.device, weights_only=False)
         self.history = state_dict['history']
-        self.current_policy.load_state_dict(state_dict['current_policy'])
-        self.current_critic.load_state_dict(state_dict['current_critic'])
-        self.target_policy.load_state_dict(state_dict['target_policy'])
-        self.target_critic.load_state_dict(state_dict['target_critic'])
-        self.policy_optimizer.load_state_dict(state_dict['policy_optimizer'])
+        self.actor.load_state_dict(state_dict['actor'])
+        self.critics.load_state_dict(state_dict['critics'])
+        self.targets.load_state_dict(state_dict['targets'])
+        self.actor_optimizer.load_state_dict(state_dict['actor_optimizer'])
         self.critic_optimizer.load_state_dict(state_dict['critic_optimizer'])
-        self.policy_maxnorm = state_dict['policy_maxnorm']
-        self.critic_maxnorm = state_dict['critic_maxnorm']
+        self.actor_norm = state_dict['actor_norm']
+        self.critic_norm = state_dict['critic_norm']
         logger.info(f"checkpoint loaded, path={path}")
 
     def write(self, path):
         state_dict = {
             'history': self.history,
-            'current_policy': self.current_policy.state_dict(),
-            'current_critic': self.current_critic.state_dict(),
-            'target_policy': self.target_policy.state_dict(),
-            'target_critic': self.target_critic.state_dict(),
-            'policy_optimizer': self.policy_optimizer.state_dict(),
+            'actor': self.actor.state_dict(),
+            'critics': self.critics.state_dict(),
+            'targets': self.targets.state_dict(),
+            'actor_optimizer': self.actor_optimizer.state_dict(),
             'critic_optimizer': self.critic_optimizer.state_dict(),
-            'policy_maxnorm': self.policy_maxnorm,
-            'critic_maxnorm': self.critic_maxnorm
+            'actor_norm': self.actor_norm,
+            'critic_norm': self.critic_norm
         }
         torch.save(state_dict, path)
         logger.info(f"checkpoint saved, path={path}")
 
-    def compile(self, model_queue, target:bool=True, behavior:bool=True):
-        policy = self.current_policy.state_dict()
-        if target:
-            self.target_policy.load_state_dict(policy)
-        if behavior:
-            buffer = io.BytesIO()
-            torch.save(policy, buffer)
-            buffer.seek(0)
-            model_queue.put(buffer)
-        logger.info('policy compiled and submitted')
+    def compile(self, model_queue):
+        data = self.actor.state_dict()
+        buffer = io.BytesIO()
+        torch.save(data, buffer)
+        buffer.seek(0)
+        model_queue.put(buffer)
+        logger.info('actor compiled and submitted')
 
     def register(self, data):
         for key in data:
@@ -115,86 +101,50 @@ class Trainer:
             plt.close()
         logger.info("figures plotted")
 
-    def step(self, batch, critic:bool=True, policy:bool=True):
-        # projected policy and importance weighting
-        current_mean, current_logstd = self.current_policy(batch["embedding"], batch["this_state"], batch["mask"])
-        target_mean, target_logstd = self.target_policy(batch["embedding"], batch["this_state"], batch["mask"])
+    def step(self, batch):
+        # compute targets
         with torch.no_grad():
-            kl_mean, kl_logstd = agent.divergence(current_mean, current_logstd, target_mean, target_logstd, batch["mask"])
-            weight_mean = torch.sqrt(self.delta_mean / kl_mean.clamp(min=0.0)).clamp(max=1.0)[:,:,None]
-            weight_logstd = torch.sqrt(self.delta_logstd / kl_logstd.clamp(min=0.0)).clamp(max=1.0)[:,:,None]
-        projected_mean = torch.lerp(target_mean, current_mean, weight_mean)
-        projected_logstd = torch.lerp(target_logstd, current_logstd, weight_logstd)
-        projected_logprob = agent.evaluate(batch["action"], projected_mean, projected_logstd, batch["mask"])
-        importance = torch.exp(projected_logprob - batch["logprob"])
+            next_action, next_gaussian, next_jacobian = self.actor(batch['embedding'], batch['next_state'], batch['mask'])
+            next_value = self.targets.evaluate(batch['embedding'], batch['next_state'], next_action, batch['mask'], subset_size=2)
+            target = batch['reward'] + self.gamma * (next_value - self.alpha * (next_gaussian - next_jacobian))
 
-        data = {
-            'kl_mean': kl_mean.mean().item(),
-            'kl_logstd': kl_logstd.mean().item(),
-            'weight_mean': weight_mean.mean().item(),
-            'weight_logstd': weight_logstd.mean().item(),
-            'importance': importance.mean().item(),
-            'probability': projected_logprob.mean().item()
-        }
+        # update critics
+        this_values = self.critics(batch['embedding'], batch['this_state'], batch['action'], batch['mask'])
+        critic_loss = torch.mean((this_values - target)**2, dim=0).sum()
+        self.critic_optimizer.zero_grad()
+        critic_loss.backward()
+        critic_grad = nn.utils.clip_grad_norm_(self.critics.parameters(), max_norm=self.critic_norm, error_if_nonfinite=True)
+        self.critic_optimizer.step()
 
-        if critic:
-            # forward passes
-            this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
-            with torch.no_grad():
-                next_values = self.target_critic(batch["embedding"], batch["next_state"], batch["mask"])
-                targets = batch["reward"] + self.gamma * next_values
-            errors = (this_values - targets)**2
+        # update actor
+        self.critics.train(False) # disable dropout for actor update
+        this_action, this_gaussian, this_jacobian = self.actor(batch['embedding'], batch['this_state'], batch['mask'])
+        this_value = self.critics.evaluate(batch['embedding'], batch['this_state'], this_action, batch['mask'], subset_size=None)
+        actor_loss = torch.mean(this_value - self.alpha * (this_gaussian - this_jacobian))
+        self.actor_optimizer.zero_grad()
+        actor_loss.backward()
+        actor_grad = nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=self.actor_norm, error_if_nonfinite=True)
+        self.actor_optimizer.step()
+        self.critics.train(True) # enable dropout for critic update and target calculation
 
-            # critic update
-            critic_loss = torch.mean(importance.detach().clamp(max=self.epsilon_critic) * errors)
-            self.critic_optimizer.zero_grad()
-            critic_loss.backward()
-            critic_gradnorm = nn.utils.clip_grad_norm_(self.current_critic.parameters(), max_norm=self.critic_maxnorm, error_if_nonfinite=True)
-            self.critic_optimizer.step()
-
-             # update target networks
-            with torch.no_grad():
-                torch._foreach_lerp_(list(self.target_critic.parameters()), list(self.current_critic.parameters()), self.tau)
-                self.critic_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if critic_gradnorm > self.critic_maxnorm else (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
-
-            data.update({
-                'critic_loss': critic_loss.item(),
-                'critic_gradnorm': critic_gradnorm.item(),
-                'critic_maxnorm': self.critic_maxnorm,
-                'value': this_values.mean().item(),
-                'target': next_values.mean().item(),
-                'error': errors.mean().item(),
-            })
-
-        if policy:
-            # forward passes
-            with torch.no_grad():
-                this_values = self.current_critic(batch["embedding"], batch["this_state"], batch["mask"])
-                next_values = self.current_critic(batch["embedding"], batch["next_state"], batch["mask"])
-                advantage = batch["reward"] + self.gamma * next_values.min(dim=-1, keepdim=True).values - this_values.min(dim=-1, keepdim=True).values
-            divergence = sum(agent.divergence(current_mean, current_logstd, projected_mean.detach(), projected_logstd.detach(), batch["mask"]))
-            entropy = agent.entropy(current_mean, current_logstd, batch["mask"])
-
-            # policy update
-            policy_loss = torch.mean(importance.clamp(max=self.epsilon_policy) * advantage - self.alpha * divergence + self.beta * entropy)
-            self.policy_optimizer.zero_grad()
-            policy_loss.backward()
-            policy_gradnorm = nn.utils.clip_grad_norm_(self.current_policy.parameters(), max_norm=self.policy_maxnorm, error_if_nonfinite=True)
-            self.policy_optimizer.step()
+        # update target networks
+        with torch.no_grad():
+            torch._foreach_lerp_(list(self.targets.parameters()), list(self.critics.parameters()), self.tau)
+            self.actor_norm += self.tau * (actor_grad - self.actor_norm) * (self.expectile if actor_grad > self.actor_norm else 1 - self.expectile)
+            self.critic_norm += self.tau * (critic_grad - self.critic_norm) * (self.expectile if critic_grad > self.critic_norm else 1 - self.expectile)
         
-            # update target networks
-            with torch.no_grad():
-                self.policy_maxnorm *= (1 + self.maxnorm_update * self.maxnorm_quantile) if policy_gradnorm > self.policy_maxnorm else  (1 - self.maxnorm_update * (1 - self.maxnorm_quantile))
-            
-            data.update({
-                'policy_loss': policy_loss.item(),
-                'policy_gradnorm': policy_gradnorm.item(),
-                'policy_maxnorm': self.policy_maxnorm,
-                'advantage': advantage.mean().item(),
-                'divergence': divergence.mean().item(),
-                'entropy': entropy.mean().item()
-            })
-
+        data = {
+            'critic_loss': critic_loss.item(),
+            'critic_grad': critic_grad.item(),
+            'critic_norm': self.critic_norm.item(),
+            'actor_loss': actor_loss.item(),
+            'actor_grad': actor_grad.item(),
+            'actor_norm': self.actor_norm.item(),
+            'log_gaussian': this_gaussian.mean().item(),
+            'log_jacobian': this_jacobian.mean().item(),
+            'this_value': this_value.mean().item(),
+            'next_value': next_value.mean().item()
+        }
         self.register(data)
         return data
 
@@ -210,7 +160,6 @@ class Buffer:
         self.this_states = torch.zeros((capacity, max_len, state_channels), dtype=torch.float, device="cpu", requires_grad=False)
         self.next_states = torch.zeros((capacity, max_len, state_channels), dtype=torch.float, device="cpu", requires_grad=False)
         self.actions = torch.zeros((capacity, max_len, action_channels), dtype=torch.float, device="cpu", requires_grad=False)
-        self.logprobs = torch.zeros((capacity, 1), dtype=torch.float, device="cpu", requires_grad=False)
         self.rewards = torch.zeros((capacity, self.combinations.size(0)), dtype=torch.float, device="cpu", requires_grad=False)
 
         # initialize pointers
@@ -230,7 +179,6 @@ class Buffer:
         self.this_states[:self.size] = state_dict['this_states'][:self.size]
         self.next_states[:self.size] = state_dict['next_states'][:self.size]
         self.actions[:self.size] = state_dict['actions'][:self.size]
-        self.logprobs[:self.size] = state_dict['logprobs'][:self.size]
         self.rewards[:self.size] = state_dict['rewards'][:self.size]
         logger.info(f"storage loaded, path={path}")
 
@@ -241,7 +189,6 @@ class Buffer:
             'this_states': self.this_states,
             'next_states': self.next_states,
             'actions': self.actions,
-            'logprobs': self.logprobs,
             'rewards': self.rewards,
             'size': self.size,
             'head': self.head
@@ -259,7 +206,6 @@ class Buffer:
             self.this_states[self.head] = transition['this_state']
             self.next_states[self.head] = transition['next_state']
             self.actions[self.head] = transition['action']
-            self.logprobs[self.head] = transition['logprob']
             self.rewards[self.head] = transition['reward']
             self.head = (self.head + 1) % self.capacity
             self.size = min(self.size + 1, self.capacity)
@@ -273,23 +219,21 @@ class Buffer:
             'this_state': self.this_states[indices].to(device),
             'next_state': self.next_states[indices].to(device),
             'action': self.actions[indices].to(device),
-            'logprob': self.logprobs[indices].to(device),
             'reward': (self.rewards[indices] @ self.combinations).to(device)
         }
         length = (~batch["mask"]).sum(dim=1, dtype=torch.float).mean()
         state = (((batch["next_state"] - batch["this_state"])**2).sum() / (batch["this_state"].size(1) * (~batch["mask"]).sum())).sqrt()
         action = ((batch["action"]**2).sum() / (batch["action"].size(1) * (~batch["mask"]).sum())).sqrt()
-        logprob = batch["logprob"].mean()
         reward = batch["reward"].mean()
-        logger.info(f'batch sampled, length={length:.4f}, state={state:.4f}, action={action:.4f}, logprob={logprob:4f}, reward={reward:.4f}')
+        logger.info(f'batch sampled, length={length:.4f}, state={state:.4f}, action={action:.4f}, reward={reward:.4f}')
         return batch
 
-def main(model_queue, model_stop, data_queue, data_stop, policy_params, critic_params, trainer_params, buffer_params, trainer_batch, buffer_batch, start_steps, stop_steps, compile_steps, plot_steps, save_steps, output_dir):
+def main(model_queue, model_stop, data_queue, data_stop, actor_params, critic_params, trainer_params, buffer_params, warmup_batch, trainer_batch, buffer_batch, start_steps, stop_steps, compile_steps, plot_steps, save_steps, output_dir):
     logger.info('algorithm module loaded')
-    trainer = Trainer(policy_params, critic_params, **trainer_params)
+    trainer = Trainer(actor_params, critic_params, **trainer_params)
     buffer = Buffer(**buffer_params)
     trainer.compile(model_queue)
-    buffer.fetch(data_queue, trainer_batch)
+    buffer.fetch(data_queue, warmup_batch)
     for i in tqdm(range(start_steps, stop_steps), desc="Step"):
         batch = buffer.sample(trainer.device, trainer_batch)
         data = trainer.step(batch)
@@ -304,7 +248,7 @@ def main(model_queue, model_stop, data_queue, data_stop, policy_params, critic_p
 
         if (i + 1) % save_steps == 0:
             trainer.write(f"{output_dir}/checkpoint_{i+1}.pt")
-            buffer.write(f"{output_dir}/storage_{i+1}.pt")
+            buffer.write(f"{output_dir}/storage.pt")
 
     model_stop.set()
     data_stop.set()

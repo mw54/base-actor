@@ -36,7 +36,7 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, policy_params, database, source_tables, reference_table, weight_column, embedding_column, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, database, source_tables, reference_table, weight_column, embedding_column, device_workers, device):
         # register parameters
         self.cursor = sqlite3.connect(database).cursor()
         self.source_tables = source_tables
@@ -46,8 +46,8 @@ class Environment:
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
 
-        # policy storage
-        self.policy = agent.Policy(**policy_params).to(device)
+        # actor storage
+        self.actor = agent.Actor(**actor_params).to(device)
         self.device = device
 
         # worker pool
@@ -59,10 +59,10 @@ class Environment:
             try:
                 buffer = model_queue.get(block=False)
                 data = torch.load(buffer, map_location=self.device, weights_only=True)
-                self.policy.load_state_dict(data, strict=False)
-                logger.info("policy obtained")
+                self.actor.load_state_dict(data)
+                logger.info("actor obtained")
             except mp.queues.Empty:
-                logger.debug("no policy update available")
+                logger.debug("no actor update available")
         else:
             logger.debug("model queue has stopped")
     
@@ -86,9 +86,9 @@ class Environment:
         if available > 0:
             with torch.no_grad():
                 embeddings, states, masks = [torch.stack(x).to(self.device) for x in zip(*data)]
-                actions, logprobs = self.policy.sample(embeddings, states, masks)
-            for worker, action, logprob in zip(workers, actions.cpu(), logprobs.cpu()):
-                worker.apply((action, logprob))
+                actions, _, _ = self.actor(embeddings, states, masks)
+            for worker, action in zip(workers, actions.cpu()):
+                worker.apply(action)
                 logger.debug(f"applied action to worker {worker.pid}")
         return available, unavailable
     
@@ -150,9 +150,9 @@ class Environment:
         self.workers = workers     
         return device_workers
     
-def main(model_queue, model_stop, data_queue, data_stop, formatter_params, simulation_params, policy_params, environment_params):
+def main(model_queue, model_stop, data_queue, data_stop, formatter_params, simulation_params, actor_params, environment_params):
     logger.info('environment module loaded')
-    environment = Environment(formatter_params, simulation_params, policy_params, **environment_params)
+    environment = Environment(formatter_params, simulation_params, actor_params, **environment_params)
     environment.spawn(data_queue, environment.device_workers)
     while not data_stop.is_set():
         environment.fetch(model_queue, model_stop)

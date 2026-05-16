@@ -89,7 +89,7 @@ def main(state_queue, action_queue, data_queue, worker_stop, source_structure, r
     this_state, this_metrics = simulation.observe("cpu")
     while not simulation.terminal:
         state_queue.put((embedding, this_state, mask))
-        action, logprob = action_queue.get()
+        action = action_queue.get()
         try:
             simulation.apply(action)
             simulation.update()
@@ -101,7 +101,6 @@ def main(state_queue, action_queue, data_queue, worker_stop, source_structure, r
                 "this_state": this_state,
                 "next_state": next_state,
                 "action": action, 
-                "logprob": logprob,
                 "reward": rewards
             }
             data_queue.put(transition)

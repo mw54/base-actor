@@ -13,11 +13,11 @@ if __name__ == "__main__":
     env_params = {
         "formatter_params": configs["formatter_params"], 
         "simulation_params": configs["simulation_params"], 
-        "policy_params": configs["policy_params"], 
+        "actor_params": configs["actor_params"], 
         "environment_params": configs["environment_params"]
     }
     alg_params = {
-        "policy_params": configs["policy_params"],
+        "actor_params": configs["actor_params"],
         "critic_params": configs["critic_params"],
         "trainer_params": configs["trainer_params"],
         "buffer_params": configs["buffer_params"],

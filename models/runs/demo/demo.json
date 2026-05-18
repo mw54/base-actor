@@ -1,16 +1,10 @@
 {
+    "source_structure": "/home/wentao/rl/data/examples/234-init.pdb",
+    "reference_structure": "/home/wentao/rl/data/examples/234-ref.pdb",
+    "embedding_tensor": "/home/wentao/rl/data/examples/234-embed.pt",
     "iterations": 256,
     "device": "cuda:0",
     "simulation_params": {
-        "pdb_file": "/home/wentao/rl/data/examples/234-init.pdb",
-        "ref_file": "/home/wentao/rl/data/examples/234-ref.pdb",
-        "embedding": "/home/wentao/rl/data/examples/234-embed.pt",
-        "formatter_params": {
-            "metrics": {"RMSD": true, "lDDT": true, "TM-Score": true, "eRMSD": true, "INF": true, "DI": true, "MCQ": true},
-            "scale": 10,
-            "max_len": 96,
-            "device": "cuda:1"
-        },
         "report_interval": 256,
         "report_basepath": "/home/wentao/rl/models/base-actor/runs/demo/report",
         "warmup_steps": 4096,
@@ -19,16 +13,21 @@
         "kappa": 0.13,
         "friction": 1.0,
         "timestep": 0.001,
-        "device": "CUDA:1"
+        "device": "cuda:1"
+    },
+    "formatter_params": {
+        "metrics": {"RMSD": -1, "lDDT": 1, "TM-Score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1, "DI": -1, "RI": -1},
+        "scale": 24,
+        "max_len": 96
     },
     "actor_params": {
         "embedding_channels": 4,
         "state_channels": 27,
         "action_channels": 9,
         "model_channels": 384,
-        "conv_kernel": 3,
         "max_len": 128,
-        "num_heads": 6,
-        "num_layers": 6
+        "num_heads": 8,
+        "num_layers": 6,
+        "dropout": 0.0
     }
 }

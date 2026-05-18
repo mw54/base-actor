@@ -3,7 +3,6 @@ import torch.nn.functional as F
 import openmm as mm
 import openmm.app as app
 import openmm.unit as unit
-import RNA_normalizer
 import barnaba
 import ost.io
 import ost.mol.alg.lddt
@@ -12,6 +11,7 @@ import tempfile
 import subprocess as sp
 import io
 import os
+import math
 
 logging.basicConfig(
     level=os.environ["LOG_LEVEL"], 
@@ -150,8 +150,8 @@ def inf(prediction_path:str, reference_path:str, RMSD:float, eps:float=1e-3):
     STY = len(TP) / max(len(TP) + len(FN), eps)
     INF = (PPV * STY)**0.5
     DI = RMSD / max(INF, eps)
-    RI = RMSD * (1 - INF)
-    return INF, DI, RI
+    LD = RMSD * (1 - math.log(max(INF, eps)))
+    return INF, DI, LD
 
 def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/rl/packages/mcq4structures/mcq-cli/mcq-local"):
     output = sp.run([mcq_local, "-d", directory, "-t", reference_path, prediction_path], capture_output=True, text=True, check=True).stdout
@@ -159,7 +159,7 @@ def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/
     return MCQ
 
 class Context:
-    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1, "DI": -1, "RI": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
+    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1, "DI": -1, "LD": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
         self.atoms = {"phosphate": list(), "ribose": list(), "base": list(), "heavy": list()}
         self.frames = {"phosphate": {"centroid": list(), "plane": list(), "axis": list()}, "ribose": {"centroid": list(), "plane": list(), "axis": list()}, "base": {"centroid": list(), "plane": list(), "axis": list()}}
         for chain in reference.topology.chains():
@@ -270,7 +270,7 @@ class Interface:
             reference_path = f"{workspace}/reference.pdb"
             app.PDBFile.writeFile(self.context.reference.topology, self.context.reference.positions, file=reference_path)
             app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(asNumpy=True), file=prediction_path)
-            if ("RMSD" in self.context.metrics) or ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
+            if ("RMSD" in self.context.metrics) or ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("LD" in self.context.metrics):
                 metrics["RMSD"] = rmsd(prediction_path, reference_path)
             if "TM-score" in self.context.metrics:
                 metrics["TM-score"] = tm_score(prediction_path, reference_path)
@@ -278,8 +278,8 @@ class Interface:
                 metrics["lDDT"] = lddt(prediction_path, reference_path)
             if "eRMSD" in self.context.metrics:
                 metrics["eRMSD"] = ermsd(prediction_path, reference_path)
-            if ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
-                metrics["INF"], metrics["DI"], metrics["RI"] = inf(prediction_path, reference_path, metrics["RMSD"])
+            if ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("LD" in self.context.metrics):
+                metrics["INF"], metrics["DI"], metrics["LD"] = inf(prediction_path, reference_path, metrics["RMSD"])
             if "MCQ" in self.context.metrics:
                 metrics["MCQ"] = mcq(prediction_path, reference_path, workspace)
         metrics = {name: metrics[name] for name in self.context.metrics}

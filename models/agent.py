@@ -4,14 +4,13 @@ import random
 import modules
 
 class Actor(nn.Module):
-    def __init__(self, embedding_channels, state_channels, action_channels, model_channels, max_len, num_heads, num_layers, dropout, stochastic=True):
+    def __init__(self, embedding_channels, state_channels, action_channels, model_channels, max_len, num_heads, num_layers, dropout):
         super(Actor, self).__init__()
         self.policy = modules.Policy(embedding_channels, state_channels, action_channels, model_channels, max_len, num_heads, num_layers, dropout)
-        self.stochastic = stochastic
 
-    def forward(self, embedding, state, mask):
+    def forward(self, embedding, state, mask, stochastic=True):
         action_mean, action_logstd = self.policy(embedding, state, mask)
-        if self.stochastic:
+        if stochastic:
             action, log_gaussian = modules.reparametrize(action_mean, action_logstd, mask)
             action, log_jacobian = modules.squash(action, mask)
             return action, log_gaussian, log_jacobian
@@ -31,12 +30,8 @@ class Critics(nn.Module):
         values = torch.cat([critic(embedding, state, action, mask) for critic in self.ensemble], dim=1)
         return values
 
-    def evaluate(self, embedding, state, action, mask, subset_size=None):
-        if subset_size is not None:
-            subset = random.choices(self.ensemble, k=subset_size)
-            values = torch.cat([critic(embedding, state, action, mask) for critic in subset], dim=1)
-            values = torch.min(values, dim=1, keepdim=True).values
-        else:
-            values = torch.cat([critic(embedding, state, action, mask) for critic in self.ensemble], dim=1)
-            values = torch.mean(values, dim=1, keepdim=True)
+    def evaluate(self, embedding, state, action, mask, sample=None, minimum=True):
+        subset = random.sample(list(self.ensemble), k=sample) if sample is not None else self.ensemble
+        values = torch.cat([critic(embedding, state, action, mask) for critic in subset], dim=1)
+        values = torch.min(values, dim=1, keepdim=True).values if minimum else torch.mean(values, dim=1, keepdim=True)
         return values

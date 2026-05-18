@@ -8,7 +8,7 @@ checkpoint_pt = sys.argv[2]
 output_path = sys.argv[3]
 
 model_queue = mp.Queue(1)
-trainer = algorithm.Trainer(**configs["trainer_params"])
+trainer = algorithm.Trainer(configs["actor_params"], configs["critic_params"], **configs["trainer_params"])
 trainer.read(checkpoint_pt)
 trainer.compile(model_queue)
 buffer = model_queue.get()

@@ -61,7 +61,7 @@
         "checkpoint": null,
         "alpha": 0.02,
         "gamma": 0.995,
-        "tau": 0.002,
+        "tau": 0.005,
         "expectile": 0.8,
         "device": "cuda:0"
     },

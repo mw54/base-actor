@@ -84,14 +84,14 @@ def main(simulation:Simulation, actor:torch.nn.Module, iterations, device):
     for _ in tqdm(range(iterations)):
         state = simulation.observe().to(device)
         with torch.no_grad():
-            action = actor(embedding[None,:], state[None,:], mask[None,:])[0,:]
+            action = actor(embedding[None,:], state[None,:], mask[None,:], stochastic=False)[0,:]
         simulation.apply(action)
         simulation.update()
 
 if __name__ == "__main__":
     configs = json.load(open(sys.argv[1], "r"))
     data = torch.load(sys.argv[2], map_location="cpu", weights_only=False)
-    actor = agent.Actor(**configs['actor_params'], stochastic=False)
+    actor = agent.Actor(**configs['actor_params'])
     actor.load_state_dict(data)
-    simulation = Simulation(**configs["simulation_params"])
+    simulation = Simulation(configs["source_structure"], configs["reference_structure"], configs["embedding_tensor"], configs["formatter_params"], **configs["simulation_params"])
     main(simulation, actor, configs["iterations"], configs["device"])

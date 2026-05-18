@@ -105,7 +105,7 @@ class Trainer:
         # compute targets
         with torch.no_grad():
             next_action, next_gaussian, next_jacobian = self.actor(batch['embedding'], batch['next_state'], batch['mask'])
-            next_value = self.targets.evaluate(batch['embedding'], batch['next_state'], next_action, batch['mask'], subset_size=2)
+            next_value = self.targets.evaluate(batch['embedding'], batch['next_state'], next_action, batch['mask'], sample=2, minimum=True)
             target = batch['reward'] + self.gamma * (next_value - self.alpha * (next_gaussian - next_jacobian))
 
         # update critics
@@ -119,7 +119,7 @@ class Trainer:
         # update actor
         self.critics.train(False) # disable dropout for actor update
         this_action, this_gaussian, this_jacobian = self.actor(batch['embedding'], batch['this_state'], batch['mask'])
-        this_value = self.critics.evaluate(batch['embedding'], batch['this_state'], this_action, batch['mask'], subset_size=None)
+        this_value = self.critics.evaluate(batch['embedding'], batch['this_state'], this_action, batch['mask'], sample=None, minimum=False)
         actor_loss = torch.mean(this_value - self.alpha * (this_gaussian - this_jacobian))
         self.actor_optimizer.zero_grad()
         actor_loss.backward()
@@ -239,7 +239,7 @@ def main(model_queue, model_stop, data_queue, data_stop, actor_params, critic_pa
         data = trainer.step(batch)
         buffer.fetch(data_queue, buffer_batch)
         logger.info(f'step [{i + 1}/{stop_steps - start_steps}], {", ".join([f"{k}={v:.4f}" for k, v in data.items()])}')
-        
+
         if (i + 1) % compile_steps == 0:
             trainer.compile(model_queue)
 

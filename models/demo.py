@@ -59,10 +59,10 @@ class Simulation:
 
         # register parameters
         self.interval = action_interval
-        self.interface = None # state action processor containing next state
         
         # initialize internal states
-        self.update()
+        snapshot = self.simulation.context.getState(positions=True, velocities=True)
+        self.interface = self.context.interface(snapshot)
 
     def observe(self):
         return self.interface.state()

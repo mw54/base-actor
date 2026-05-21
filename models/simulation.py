@@ -55,19 +55,15 @@ class Simulation:
         self.horizon = horizon
         self.steps = 0
         self.terminal = False
-        self.interface = None
         
         # initialize internal states
-        try:
-            self.update()
-        except Exception as e:
-            logger.error(e)
-            self.terminal = True
+        snapshot = self.simulation.context.getState(positions=True, velocities=True)
+        self.interface = self.context.interface(snapshot)
 
     def observe(self, device:str):
         state = self.interface.state().to(device)
         metrics = self.interface.metrics()
-        logger.info(f"state observed, {', '.join([f'{k}={v:4f}' for k, v in metrics.items()])}")
+        logger.info(f"state observed, step={self.steps}/{self.horizon}, terminal={self.terminal}, {', '.join([f'{k}={v:.4g}' for k, v in metrics.items()])}")
         return state, metrics
     
     def apply(self, action:torch.Tensor):
@@ -80,14 +76,18 @@ class Simulation:
         self.terminal = (self.steps >= self.horizon)
         snapshot = self.simulation.context.getState(positions=True, velocities=True)
         self.interface = self.context.interface(snapshot)
-        logger.info(f"state updated, step={self.steps}/{self.horizon}, terminal={self.terminal}")
 
 def main(state_queue, action_queue, data_queue, worker_stop, source_structure, reference_structure, embedding_tensor, device, formatter_params, simulation_params):
-    simulation = Simulation(io.StringIO(source_structure), io.StringIO(reference_structure), io.BytesIO(embedding_tensor), formatter_params, device=device, **simulation_params)
-    embedding = simulation.context.embedding.cpu()
-    mask = simulation.context.mask.cpu()
-    this_state, this_metrics = simulation.observe("cpu")
-    while not simulation.terminal:
+    try:
+        simulation = Simulation(io.StringIO(source_structure), io.StringIO(reference_structure), io.BytesIO(embedding_tensor), formatter_params, device=device, **simulation_params)
+        embedding = simulation.context.embedding.cpu()
+        mask = simulation.context.mask.cpu()
+        this_state, this_metrics = simulation.observe("cpu")
+        initialized = True
+    except Exception as error:
+        logger.error(f"initialization failed, {error}")
+        initialized = False
+    while initialized and (not simulation.terminal):
         state_queue.put((embedding, this_state, mask))
         action = action_queue.get()
         try:
@@ -105,7 +105,7 @@ def main(state_queue, action_queue, data_queue, worker_stop, source_structure, r
             }
             data_queue.put(transition)
             this_state, this_metrics = next_state, next_metrics
-        except Exception as e:
-            logger.error(e)
+        except Exception as error:
+            logger.error(f"update failed, {error}")
             break
     worker_stop.set()

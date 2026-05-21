@@ -86,7 +86,7 @@ class Environment:
         if available > 0:
             with torch.no_grad():
                 embeddings, states, masks = [torch.stack(x).to(self.device) for x in zip(*data)]
-                actions, _, _ = self.actor(embeddings, states, masks)
+                actions, _, _, _ = self.actor(embeddings, states, masks)
             for worker, action in zip(workers, actions.cpu()):
                 worker.apply(action)
                 logger.debug(f"applied action to worker {worker.pid}")

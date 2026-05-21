@@ -4,18 +4,20 @@ import random
 import modules
 
 class Actor(nn.Module):
-    def __init__(self, embedding_channels, state_channels, action_channels, model_channels, max_len, num_heads, num_layers, dropout):
+    def __init__(self, embedding_channels, state_channels, action_channels, model_channels, latent_channels, max_len, num_heads, encoder_layers, decoder_layers):
         super(Actor, self).__init__()
-        self.policy = modules.Policy(embedding_channels, state_channels, action_channels, model_channels, max_len, num_heads, num_layers, dropout)
+        self.policy = modules.Policy(embedding_channels, state_channels, action_channels, model_channels, latent_channels, max_len, num_heads, encoder_layers, decoder_layers)
 
     def forward(self, embedding, state, mask, stochastic=True):
-        action_mean, action_logstd = self.policy(embedding, state, mask)
+        action_mean, action_logstd, action_score = self.policy(embedding, state, mask)
         if stochastic:
-            action, log_gaussian = modules.reparametrize(action_mean, action_logstd, mask)
+            action, log_gaussian = modules.reparametrize(action_mean, action_logstd)
+            action, log_kronecker = modules.reconstruct(action_score, action)
             action, log_jacobian = modules.squash(action, mask)
-            return action, log_gaussian, log_jacobian
+            return action, log_gaussian, log_kronecker, log_jacobian
         else:
-            action, _ = modules.squash(action_mean, mask)
+            action, _ = modules.reconstruct(action_score, action_mean)
+            action, _ = modules.squash(action, mask)
             return action
 
 class Critics(nn.Module):

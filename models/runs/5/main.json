@@ -12,7 +12,7 @@
         "output_dir": "/home/wentao/rl/models/base-actor/runs/5"
     },
     "formatter_params": {
-        "metrics": {"RMSD": -1, "INF": 1, "RI": -1},
+        "metrics": {"RMSD": -1, "INF": 1, "LD": -1},
         "scale": 64,
         "max_len": 96
     },

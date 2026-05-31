@@ -1,0 +1,77 @@
+{
+    "queue_size": 64,
+    "autopilot_params": {
+        "warmup_batch": 4096,
+        "trainer_batch": 64,
+        "buffer_batch": 4,
+        "start_steps": 262144,
+        "stop_steps": 524288,
+        "update_steps": 64,
+        "plot_steps": 1024,
+        "save_steps": 16384,
+        "output_dir": "/home/wentao/base-actor/models/9"
+    },
+    "formatter_params": {
+        "metrics": {"RMSD": -1, "eRMSD": -1},
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 14.4},
+        "scale": 48,
+        "max_len": 96
+    },
+    "simulation_params": {
+        "warmup": 4096,
+        "interval": 1024,
+        "horizon": 256,
+        "temperature": 310,
+        "kappa": 0.13,
+        "friction": 1.0,
+        "timestep": 0.001
+    },
+    "environment_params": {
+        "database": "/home/wentao/base-actor/data/train/train.db",
+        "source_tables": {"inits": 0.2, "simrna": 0.6, "refs": 0.2},
+        "reference_table": "refs",
+        "weight_column": "uniform",
+        "embedding_column": "onehot",
+        "device_workers": {"cuda:0": 4, "cuda:1": 2},
+        "device": "cuda:1"
+    },
+    "actor_params": {
+        "embedding_channels": 4,
+        "state_channels": 27,
+        "action_channels": 9,
+        "model_channels": 256,
+        "max_len": 128,
+        "num_heads": 8,
+        "num_layers": 6
+    },
+    "critic_params": {
+        "ensemble_size": 5,
+        "embedding_channels": 4,
+        "state_channels": 27,
+        "action_channels": 9,
+        "model_channels": 256,
+        "max_len": 128,
+        "num_heads": 8,
+        "num_layers": 6,
+        "dropout": 0.01
+    },
+    "trainer_params": {
+        "actor_optim": {"lr": 1e-4, "weight_decay": 0.0},
+        "critic_optim": {"lr": 1e-4, "weight_decay": 0.0},
+        "checkpoint": "9/checkpoint_262144.pt",
+        "alpha": 0.04,
+        "gamma": 0.99,
+        "tau": 0.005,
+        "expectile": 0.8,
+        "device": "cuda:1"
+    },
+    "buffer_params": {
+        "storage": null,
+        "embedding_channels": 4,
+        "state_channels": 27,
+        "action_channels": 9,
+        "max_len": 96,
+        "capacity": 262144,
+        "combinations": [[0.0], [12.0]]
+    }
+}

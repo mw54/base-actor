@@ -104,9 +104,9 @@ class Trainer:
     def step(self, batch):
         # compute targets
         with torch.no_grad():
-            next_action, next_gaussian, next_kronecker, next_jacobian = self.actor(batch['embedding'], batch['next_state'], batch['mask'])
+            next_action, next_gaussian, next_jacobian = self.actor(batch['embedding'], batch['next_state'], batch['mask'])
             next_value = self.targets.evaluate(batch['embedding'], batch['next_state'], next_action, batch['mask'], sample=2, minimum=True)
-            target = batch['reward'] + self.gamma * (next_value - self.alpha * (next_gaussian - next_kronecker - next_jacobian))
+            target = batch['reward'] + self.gamma * (next_value - self.alpha * (next_gaussian - next_jacobian))
 
         # update critics
         this_values = self.critics(batch['embedding'], batch['this_state'], batch['action'], batch['mask'])
@@ -118,9 +118,9 @@ class Trainer:
 
         # update actor
         self.critics.train(False) # disable dropout for actor update
-        this_action, this_gaussian, this_kronecker, this_jacobian = self.actor(batch['embedding'], batch['this_state'], batch['mask'])
+        this_action, this_gaussian, this_jacobian = self.actor(batch['embedding'], batch['this_state'], batch['mask'])
         this_value = self.critics.evaluate(batch['embedding'], batch['this_state'], this_action, batch['mask'], sample=None, minimum=False)
-        actor_loss = torch.mean(this_value - self.alpha * (this_gaussian - this_kronecker - this_jacobian))
+        actor_loss = torch.mean(this_value - self.alpha * (this_gaussian - this_jacobian))
         self.actor_optimizer.zero_grad()
         actor_loss.backward()
         actor_grad = nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=self.actor_norm, error_if_nonfinite=True)
@@ -141,7 +141,6 @@ class Trainer:
             'actor_grad': actor_grad.item(),
             'actor_norm': self.actor_norm.item(),
             'log_gaussian': this_gaussian.mean().item(),
-            'log_kronecker': this_kronecker.mean().item(),
             'log_jacobian': this_jacobian.mean().item(),
             'this_value': this_value.mean().item(),
             'next_value': next_value.mean().item()

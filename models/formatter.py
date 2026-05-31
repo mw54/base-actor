@@ -6,12 +6,12 @@ import openmm.unit as unit
 import barnaba
 import ost.io
 import ost.mol.alg.lddt
+import RNA_normalizer as rn
 import logging
 import tempfile
 import subprocess as sp
 import io
 import os
-import math
 
 logging.basicConfig(
     level=os.environ["LOG_LEVEL"], 
@@ -82,7 +82,7 @@ def match(source:app.PDBFile, target:app.PDBFile): # match the order of atoms in
     normalized = app.PDBFile(buffer)
     return normalized
 
-def logarithm(R:torch.Tensor, eps:float=1e-3): # R: (N, 3, 3) row major active rotation matrices, convert to rotation vectors
+def logarithm(R:torch.Tensor, eps:float=1e-6): # R: (N, 3, 3) row major active rotation matrices, convert to rotation vectors
     theta = torch.atan2(((R[:,0,1] - R[:,1,0])**2 + (R[:,0,2] - R[:,2,0])**2 + (R[:,1,2] - R[:,2,1])**2).sqrt(), R[:,0,0] + R[:,1,1] + R[:,2,2] - 1)
     A = torch.where(theta.abs() > eps, theta / (2 * torch.sin(theta)), 1 / 2 + theta**2 / 12)
     K = (R + torch.eye(3, device=R.device)[None,:,:]) / 2
@@ -95,7 +95,7 @@ def logarithm(R:torch.Tensor, eps:float=1e-3): # R: (N, 3, 3) row major active r
     r = u * torch.where((theta.abs() < torch.pi - eps), A, theta)[:,None]
     return r
 
-def exponential(r:torch.Tensor, eps:float=1e-3): # r: (N, 3) rotation vectors, convert to row major rotation matrices
+def exponential(r:torch.Tensor, eps:float=1e-6): # r: (N, 3) rotation vectors, convert to row major rotation matrices
     theta = r.norm(p=2, dim=-1, keepdim=True)
     u = torch.where(theta > eps, r / theta, torch.zeros_like(r))
     K = torch.stack([
@@ -106,8 +106,8 @@ def exponential(r:torch.Tensor, eps:float=1e-3): # r: (N, 3) rotation vectors, c
     R = torch.eye(3, device=r.device)[None,:,:] + torch.sin(theta)[:,:,None] * K + (1 - torch.cos(theta))[:,:,None] * (K @ K)
     return R
 
-def rmsd(prediction_path:str, reference_path:str):
-    RMSD = barnaba.rmsd(reference_path, prediction_path).item() * 10.0 # convert to angstrom
+def rmsd(prediction_path:str, reference_path:str, heavy_atom:bool=True):
+    RMSD = barnaba.rmsd(reference_path, prediction_path, heavy_atom=heavy_atom).item() * 10.0 # convert to angstrom
     return RMSD
 
 def lddt(prediction_path:str, reference_path:str, radius:float=15.0, thresholds:list=[1.0, 2.0, 4.0, 6.0]):
@@ -122,44 +122,26 @@ def tm_score(prediction_path:str, reference_path:str):
     TM_score = float(output.split('\n')[1].split('\t')[2])
     return TM_score
 
-def ermsd(prediction_path:str, reference_path:str):
-    eRMSD = barnaba.ermsd(reference_path, prediction_path).item()
+def ermsd(prediction_path:str, reference_path:str, cutoff:float=2.4):
+    eRMSD = barnaba.ermsd(reference_path, prediction_path, cutoff=cutoff).item()
     return eRMSD
 
-def inf(prediction_path:str, reference_path:str, RMSD:float, eps:float=1e-3):
-    prediction_stacks, prediction_pairs, _ = barnaba.annotate(prediction_path)
-    reference_stacks, reference_pairs, _ = barnaba.annotate(reference_path)
-    prediction = {
-        (residue[0], residue[1], interaction) 
-        for residue, interaction in zip(
-            prediction_pairs[0][0] + prediction_stacks[0][0],
-            prediction_pairs[0][1] + prediction_stacks[0][1]
-        )
-    }
-    reference = {
-        (residue[0], residue[1], interaction) 
-        for residue, interaction in zip(
-            reference_pairs[0][0] + reference_stacks[0][0],
-            reference_pairs[0][1] + reference_stacks[0][1]
-        )
-    }
-    TP = set.intersection(prediction, reference)
-    FP = prediction - reference
-    FN = reference - prediction
-    PPV = len(TP) / max(len(TP) + len(FP), eps)
-    STY = len(TP) / max(len(TP) + len(FN), eps)
-    INF = (PPV * STY)**0.5
-    DI = RMSD / max(INF, eps)
-    RI = RMSD * (1 - INF)
-    return INF, DI, RI
+def inf(prediction_path:str, reference_path:str, type:str="ALL"):
+    reference = rn.PDBStruct()
+    reference.load(reference_path)
+    prediction = rn.PDBStruct()
+    prediction.load(prediction_path)
+    comparer = rn.PDBComparer()
+    INF = comparer.INF(prediction, reference, type=type)
+    return INF
 
-def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/rl/packages/mcq4structures/mcq-cli/mcq-local"):
+def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/base-actor/packages/mcq4structures/mcq-cli/mcq-local"):
     output = sp.run([mcq_local, "-d", directory, "-t", reference_path, prediction_path], capture_output=True, text=True, check=True).stdout
     MCQ = float(output.split("\n")[0].split(" ")[1])
     return MCQ
 
 class Context:
-    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,bool]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1, "DI": -1, "RI": -1}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
+    def __init__(self, reference:app.PDBFile, embedding:torch.Tensor, metrics:dict[str,float]={"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1}, arguments:dict[str,]={"RMSD_heavy": True, "lDDT_radius": 15.0, "lDDT_thresholds": [1.0, 2.0, 4.0, 6.0], "eRMSD_cutoff": 2.4, "INF_type": "ALL"}, scale:float=24.0, max_len:int=96, device:str="cpu"):        
         self.atoms = {"phosphate": list(), "ribose": list(), "base": list(), "heavy": list()}
         self.frames = {"phosphate": {"centroid": list(), "plane": list(), "axis": list()}, "ribose": {"centroid": list(), "plane": list(), "axis": list()}, "base": {"centroid": list(), "plane": list(), "axis": list()}}
         for chain in reference.topology.chains():
@@ -197,6 +179,7 @@ class Context:
         self.mask = torch.tensor([False] * self.length + [True] * self.pad, dtype=torch.bool, device=device, requires_grad=False)  # (max_len,), actual data is False, padding is True
         self.reference = reference
         self.metrics = metrics
+        self.arguments = arguments
     
     def rewards(self, this_metrics:dict[str,float], next_metrics:dict[str,float]):
         rewards = [scale * (next_metrics[metric] - this_metrics[metric]) for metric, scale in self.metrics.items()]
@@ -270,16 +253,16 @@ class Interface:
             reference_path = f"{workspace}/reference.pdb"
             app.PDBFile.writeFile(self.context.reference.topology, self.context.reference.positions, file=reference_path)
             app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(asNumpy=True), file=prediction_path)
-            if ("RMSD" in self.context.metrics) or ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
-                metrics["RMSD"] = rmsd(prediction_path, reference_path)
+            if "RMSD" in self.context.metrics:
+                metrics["RMSD"] = rmsd(prediction_path, reference_path, self.context.arguments["RMSD_heavy"])
             if "TM-score" in self.context.metrics:
                 metrics["TM-score"] = tm_score(prediction_path, reference_path)
             if "lDDT" in self.context.metrics:
-                metrics["lDDT"] = lddt(prediction_path, reference_path)
+                metrics["lDDT"] = lddt(prediction_path, reference_path, self.context.arguments["lDDT_radius"], self.context.arguments["lDDT_thresholds"])
             if "eRMSD" in self.context.metrics:
-                metrics["eRMSD"] = ermsd(prediction_path, reference_path)
-            if ("INF" in self.context.metrics) or ("DI" in self.context.metrics) or ("RI" in self.context.metrics):
-                metrics["INF"], metrics["DI"], metrics["RI"] = inf(prediction_path, reference_path, metrics["RMSD"])
+                metrics["eRMSD"] = ermsd(prediction_path, reference_path, self.context.arguments["eRMSD_cutoff"])
+            if "INF" in self.context.metrics:
+                metrics["INF"] = inf(prediction_path, reference_path, self.context.arguments["INF_type"])
             if "MCQ" in self.context.metrics:
                 metrics["MCQ"] = mcq(prediction_path, reference_path, workspace)
         metrics = {name: metrics[name] for name in self.context.metrics}

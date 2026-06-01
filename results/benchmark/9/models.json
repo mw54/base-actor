@@ -1,0 +1,13 @@
+{
+    "predictions": {
+        "Final": "/home/wentao/base-actor/results/benchmark/9/1048576.pt",
+        "SimRNA": "/home/wentao/base-actor/results/external/simrna/simrna.pt",
+        "FARFAR2": "/home/wentao/base-actor/results/external/farfar2/farfar2.pt",
+        "AlphaFold3": "/home/wentao/base-actor/results/external/alphafold3/alphafold3.pt"
+    },
+    "num_workers": 6,
+    "score_names": ["rmsd", "lddt", "tm-score", "ermsd", "inf", "mcq"],
+    "score_columns": ["RMSD", "lddt", "TM-score", "BARNABA-eRMSD", "INF-ALL", "MCQ"],
+    "display_names": ["RMSD", "lDDT", "TM-score", "eRMSD", "INF", "MCQ"],
+    "output_path": "9/models.csv"
+}

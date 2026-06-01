@@ -1,0 +1,151 @@
+# base-actor
+
+Reinforcement learning agent for RNA 3D structure prediction. The agent steers molecular dynamics (MD) trajectories toward native-like conformations by applying adaptive, non-conservative external forces within an OpenMM simulation environment.
+
+The system is modeled as a Markov Decision Process:
+
+- **states**: positions, velocities and orientations of RNA functional groups (phosphate, ribose, base)
+- **actions**: external forces applied to the centroids of the functional groups
+- **rewards**: derived from geometric similarity metrics (RMSD, eRMSD, lDDT, TM-score, INF, MCQ) against a reference structure. 
+- **policy**: trained with a SAC/REDQ/DROQ variant using a Transformer actor-critic architecture.
+
+## Repository Structure
+
+```
+base-actor/
+├── data/                        # Data pipeline
+│   ├── initialize.py            # Create SQLite database schema
+│   ├── append.py                # Parse CIF files, fix structures, minimize, populate DB
+│   ├── embed.py                 # Compute one-hot and ERNIE-RNA embeddings
+│   ├── sample.py                # Generate SimRNA decoys and relax with OpenMM
+│   ├── train/                   # Training set configs and download script
+│   └── test/                    # Test set configs and download script
+│
+├── models/                      # Model definitions and training loop
+│   ├── modules.py               # Transformer building blocks, policy/value heads
+│   ├── agent.py                 # Actor and Critics (ensemble) modules
+│   ├── formatter.py             # State/action/reward interface between OpenMM and PyTorch
+│   ├── simulation.py            # Per-worker simulation process
+│   ├── environment.py           # Multi-process worker pool and actor inference
+│   ├── algorithm.py             # SAC trainer, replay buffer, training loop
+│   ├── main.py                  # Entry point: launches environment and algorithm processes
+│   ├── main.sh                  # Training shell script
+│   ├── export.py                # Export actor weights from a checkpoint
+│   └── demo.py                  # Run a single guided simulation with a trained actor
+│
+└── results/                     # Evaluation and analysis
+    ├── trajectory/              # Collect full trajectories on the test set
+    │   ├── trajectory.py        # Multi-process trajectory collection
+    │   └── export.py            # Extract best-scoring frame per trajectory
+    ├── benchmark/               # Score predictions with RNAdvisor
+    │   ├── benchmark.py         # Parallel evaluation against external tools
+    │   ├── models.py            # Strip-/box-plot comparison across models
+    │   ├── steps.py             # Score vs. training step plot
+    │   └── significance.py      # Friedman + Nemenyi post-hoc significance tests
+    ├── external/                # Baseline predictions (AlphaFold3, FARFAR2, RhoFold, …)
+    │   ├── sample.py            # Run SimRNA baseline
+    │   └── export.py            # Fix and export external predictions into .pt format
+    ├── landscape/               # Energy/value landscape visualisation via tICA
+    │   └── landscape.py
+    └── correlations/            # Q-value vs. metric correlation plots
+        └── correlations.py
+```
+
+## Installation
+
+The project depends on several packages that require manual installation in addition to those available via pip.
+
+**Python dependencies**
+
+```bash
+pip install torch openmm pdbfixer biopython tqdm numpy matplotlib seaborn pandas scipy scikit-posthocs
+```
+
+**External packages**
+
+| Package | Purpose |
+|---|---|
+| SimRNA | Coarse-grained RNA structure sampling |
+| ERNIE-RNA | Pre-trained RNA sequence embeddings |
+| barnaba | RMSD / eRMSD calculation |
+| OpenStructure | lDDT scoring |
+| USalign | TM-score calculation |
+| RNA_normalizer (RNA_assessment) | INF calculation |
+| mcq4structures | MCQ torsion-angle metric |
+
+## Usage
+
+### 1. Build the database
+
+```bash
+# Initialise schema
+python data/initialize.py data/train/train.db
+
+# Download CIF files
+python data/train/download.py
+
+# Parse, fix and minimise structures
+python data/append.py data/train/train.db "data/train/cif/*.cif"
+
+# Generate SimRNA decoys (initial conformations and diverse samples)
+python data/sample.py data/train/configs/inits.json
+python data/sample.py data/train/configs/simrna.json
+
+# Compute embeddings
+python data/embed.py data/train/configs/embed.json
+```
+
+Repeat the same steps with `data/test/` paths to build the test database.
+
+### 2. Train
+
+```bash
+export LOG_LEVEL=INFO
+export LOG_FILE=models/*/<logfile>.log
+python models/main.py models/*/<config>.json
+```
+
+Each JSON config controls the actor/critic architecture, SAC hyper-parameters, replay buffer capacity, simulation settings, and source-table sampling weights.
+
+### 3. Evaluate
+
+```bash
+# Collect trajectories on the test set
+export LOG_LEVEL=INFO LOG_FILE=results/trajectory/*/<logfile>.log
+python results/trajectory/trajectory.py results/trajectory/*/<config>.json
+
+# Extract best frame per trajectory
+python results/trajectory/export.py <trajectories>.pt <predictions>.pt
+
+# Score against baselines
+python results/benchmark/benchmark.py results/benchmark/*/models.json
+python results/benchmark/models.py results/benchmark/*/models.csv data/test/test.db length Length results/benchmark/*/models.png
+python results/benchmark/significance.py results/benchmark/*/models.csv results/benchmark/*/significance.csv
+```
+
+### 4. Export actor weights
+
+```bash
+python models/export.py models/*/<config>.json models/*/<checkpoint>.pt models/demo/<actor>.pt
+```
+
+### 5. Demo
+
+```bash
+python models/demo.py models/demo/demo.json models/demo/<actor>.pt
+```
+
+Runs a single guided simulation and writes trajectory reporters (`.csv`, `.dcd`) to the path specified in the config.
+
+## Configuration
+
+All training and evaluation runs are controlled by JSON files. Key fields shared across configs:
+
+| Field | Description |
+|---|---|
+| `actor_params` / `critic_params` | Transformer depth, width, head count |
+| `simulation_params` | MD temperature, friction, timestep, horizon length |
+| `formatter_params` | Active metrics and their reward signs, reward scale |
+| `environment_params` | Database path, source-table sampling weights |
+| `trainer_params` | SAC α, γ, τ, expectile, learning rates, checkpoint path |
+| `buffer_params` | Replay buffer capacity and reward combination weights |

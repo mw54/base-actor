@@ -1,0 +1,7 @@
+{
+    "database_db": "/home/wentao/base-actor/data/test/test.db",
+    "ernie_script": "/home/wentao/base-actor/packages/ERNIE/extract_embedding.py",
+    "checkpoint_pt": "/home/wentao/base-actor/packages/ERNIE/checkpoint/ERNIE-RNA_checkpoint/ERNIE-RNA_pretrain.pt",
+    "ernie_args": "/home/wentao/base-actor/packages/ERNIE/src/dict/",
+    "device": 0
+}

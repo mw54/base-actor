@@ -1,0 +1,5 @@
+python export.py /home/wentao/base-actor/results/external/alphafold3 /home/wentao/base-actor/data/test/test.db /home/wentao/base-actor/results/external/alphafold3/alphafold3.pt
+python export.py /home/wentao/base-actor/results/external/farfar2 /home/wentao/base-actor/data/test/test.db /home/wentao/base-actor/results/external/farfar2/farfar2.pt
+python export.py /home/wentao/base-actor/results/external/rhofold /home/wentao/base-actor/data/test/test.db /home/wentao/base-actor/results/external/rhofold/rhofold.pt
+python export.py /home/wentao/base-actor/results/external/rnacomposer /home/wentao/base-actor/data/test/test.db /home/wentao/base-actor/results/external/rnacomposer/rnacomposer.pt
+python export.py /home/wentao/base-actor/results/external/simrna /home/wentao/base-actor/data/test/test.db /home/wentao/base-actor/results/external/simrna/simrna.pt

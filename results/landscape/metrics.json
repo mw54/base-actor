@@ -1,0 +1,22 @@
+{
+    "mode": "metrics",
+    "trajectories_pt": "/home/wentao/base-actor/results/trajectories/7/262144.pt",
+    "lag_frames": 1,
+    "metric_name": "eRMSD",
+    "device": "cuda:0",
+    "output_dir": "7",
+    "formatter_params": {
+        "metrics": {"RMSD": -1, "eRMSD": -1},
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 21.6},
+        "scale": 48,
+        "max_len": 128
+    },
+    "meshgrid_params": {
+        "num_samples": 12,
+        "padding": 0.2
+    },
+    "plot_params": {
+        "levels": 25,
+        "label": "eRMSD"
+    }
+}

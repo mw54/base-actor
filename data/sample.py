@@ -152,7 +152,7 @@ if __name__ == "__main__":
     cursor.execute("SELECT serial, sequence FROM molecules")
     sequences = dict(cursor.fetchall())
 
-    cursor.execute(f"SELECT molecule FROM {configs['tablename']}")
+    cursor.execute("SELECT molecule FROM structures WHERE type = ?", (configs["structure_type"]))
     existing = [k[0] for k in cursor.fetchall()]
     sequences = {k: v for k, v in sequences.items() if k not in existing}
 
@@ -162,6 +162,6 @@ if __name__ == "__main__":
     with mp.Pool(configs["num_workers"]) as pool:
         for serial, frames in tqdm(pool.imap_unordered(worker.process, sequences.items()), total=len(sequences), desc="Sample"):
             for frame in frames:
-                cursor.execute(f"INSERT INTO {configs['tablename']} (structure, molecule) VALUES (?, ?)", (frame.getvalue(), serial))
+                cursor.execute(f"INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, configs["structure_type"], frame.getvalue()))
             conn.commit()
 

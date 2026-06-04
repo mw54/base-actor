@@ -44,7 +44,8 @@ base-actor/
     │   └── significance.py      # Friedman + Nemenyi post-hoc significance tests
     ├── external/                # Baseline predictions (AlphaFold3, FARFAR2, RhoFold, …)
     │   ├── sample.py            # Run SimRNA baseline
-    │   └── export.py            # Fix and export external predictions into .pt format
+    │   ├── append.py            # Fix and append external predictions into test database
+    │   └── export.py            # export external predictions in .pt format
     ├── landscape/               # Energy/value landscape visualisation via tICA
     │   └── landscape.py
     └── correlations/            # Q-value vs. metric correlation plots
@@ -88,8 +89,8 @@ python data/train/download.py
 python data/append.py data/train/train.db "data/train/cif/*.cif"
 
 # Generate SimRNA decoys (initial conformations and diverse samples)
-python data/sample.py data/train/configs/inits.json
-python data/sample.py data/train/configs/simrna.json
+python data/sample.py data/train/configs/initial.json
+python data/sample.py data/train/configs/cluster.json
 
 # Compute embeddings
 python data/embed.py data/train/configs/embed.json

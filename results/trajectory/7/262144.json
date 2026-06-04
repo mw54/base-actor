@@ -18,9 +18,8 @@
     },
     "environment_params": {
         "database": "/home/wentao/base-actor/data/test/test.db",
-        "source_table": "inits",
-        "reference_table": "refs",
-        "embedding_column": "onehot",
+        "source_type": "initial",
+        "embedding_type": "onehot",
         "device_workers": {"cuda:0": 4, "cuda:1": 4},
         "device": "cuda:1"
     },

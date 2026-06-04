@@ -49,13 +49,15 @@ if __name__ == "__main__":
 
     # update database
     for serial, onehot_encoding in tqdm(onehot_encodings.items(), desc="Save"):
-        onehot_buffer = io.BytesIO()
-        ernie_buffer = io.BytesIO()
-        ernie_embedding = ernie_embeddings[serial]
-        torch.save(onehot_encoding, onehot_buffer)
-        torch.save(ernie_embedding, ernie_buffer)
-        onehot_encoding = onehot_buffer.getvalue()
-        ernie_embedding = ernie_buffer.getvalue()
-        cursor.execute(f"INSERT INTO embeddings (onehot, ernie, molecule) VALUES (?, ?, ?)", (onehot_encoding, ernie_embedding, serial))
+        buffer = io.BytesIO()
+        torch.save(onehot_encoding, buffer)
+        onehot_encoding = buffer.getvalue()
+        cursor.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "onehot", onehot_encoding))
+
+    for serial, ernie_embedding in tqdm(ernie_embeddings.items(), desc="Save"):
+        buffer = io.BytesIO()
+        torch.save(ernie_embedding, buffer)
+        ernie_embedding = buffer.getvalue()
+        cursor.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "ernie", ernie_embedding))
 
     conn.commit()

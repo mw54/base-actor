@@ -12,7 +12,8 @@
         "output_dir": "/home/wentao/base-actor/models/8"
     },
     "formatter_params": {
-        "metrics": {"RMSD": -1, "eRMSD": -1}, // cutoff 21.6
+        "metrics": {"RMSD": -1, "eRMSD": -1},
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 21.6},
         "scale": 48,
         "max_len": 96
     },
@@ -27,10 +28,10 @@
     },
     "environment_params": {
         "database": "/home/wentao/base-actor/data/train/train.db",
-        "source_tables": {"inits": 0.8, "simrna": 0.1, "refs": 0.1},
+        "source_types": {"initial": 0.8, "cluster": 0.1, "refs": 0.1},
         "reference_table": "refs",
-        "weight_column": "uniform",
-        "embedding_column": "onehot",
+        "weight_type": "uniform",
+        "embedding_type": "onehot",
         "device_workers": {"cuda:0": 4, "cuda:1": 2},
         "device": "cuda:1"
     },

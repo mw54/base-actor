@@ -39,26 +39,25 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database, source_table, reference_table, embedding_column, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database, source_type,  embedding_type, device_workers, device):
         # register parameters
         self.cursor = sqlite3.connect(database).cursor()
-        self.source_table = source_table
-        self.reference_table = reference_table
-        self.embedding_column = embedding_column
+        self.source_type = source_type
+        self.embedding_type = embedding_type
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
         
 
         # prepare data
-        self.cursor.execute(f"SELECT serial FROM molecules;")
+        self.cursor.execute(f"SELECT serial FROM molecules")
         self.molecule_serials = [v[0] for v in self.cursor.fetchall()]
 
         # load agent
         self.actor = agent.Actor(**actor_params).eval().to(device)
         self.critics = agent.Critics(**critic_params).eval().to(device)
         data = torch.load(checkpoint, map_location="cpu", weights_only=False)
-        self.actor.load_state_dict(data["actor"], strict=False)
-        self.critics.load_state_dict(data["critics"], strict=False)
+        self.actor.load_state_dict(data["actor"])
+        self.critics.load_state_dict(data["critics"])
         self.device = device
 
         # worker pool
@@ -97,17 +96,17 @@ class Environment:
             molecule_serial = self.molecule_serials.pop()
             self.cursor.execute(f"""
                 WITH
-                    embedding AS (SELECT * FROM embeddings WHERE molecule = {molecule_serial}),
-                    source AS (SELECT * FROM {self.source_table} WHERE molecule = {molecule_serial}),
-                    reference AS (SELECT * FROM {self.reference_table} WHERE molecule = {molecule_serial})
-                SELECT molecules.identifier, source.serial, source.structure, reference.structure, embedding.{self.embedding_column}
+                    embedding AS (SELECT * FROM embeddings WHERE molecule = ? AND type = ?),
+                    source AS (SELECT * FROM structures WHERE molecule = ? AND type = ?),
+                    reference AS (SELECT * FROM structures WHERE molecule = ? AND type = 'reference')
+                SELECT molecules.identifier, source.serial, source.structure, reference.structure, embedding.embedding
                 FROM molecules
-                JOIN embedding ON molecules.serial = embedding.molecule
+                JOIN embedding on molecules.serial = embedding.molecule
                 JOIN source ON molecules.serial = source.molecule
                 JOIN reference ON molecules.serial = reference.molecule
                 ORDER BY RANDOM()
                 LIMIT 1
-            """)
+            """, (molecule_serial, self.embedding_type, molecule_serial, self.source_type, molecule_serial))
             molecule_identifier, source_serial, source_structure, reference_structure, embedding_tensor = self.cursor.fetchone()
             device, = random.choices(list(device_workers.keys()), list(device_workers.values()), k=1)
             params = {

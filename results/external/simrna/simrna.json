@@ -1,6 +1,5 @@
 {
     "database_db": "/home/wentao/base-actor/data/test/test.db",
-    "tablename": "simrna",
     "num_workers": 7,
     "sampler_configs": {
         "simrna_binary": "/home/wentao/base-actor/packages/SimRNA/bin",

@@ -58,8 +58,8 @@ def values(actor_params:dict, critic_params:str, checkpoint_pt:str, positions:to
     actor = agent.Actor(**actor_params, stochastic=False).to(context.device)
     critics = agent.Critics(**critic_params).to(context.device)
     state_dict = torch.load(checkpoint_pt, map_location="cpu", weights_only=False)
-    actor.load_state_dict(state_dict["actor"], strict=False)
-    critics.load_state_dict(state_dict["critics"], strict=False)
+    actor.load_state_dict(state_dict["actor"])
+    critics.load_state_dict(state_dict["critics"])
     embedding = context.embedding[None,:]
     mask = context.mask[None,:]
     positions = positions.to(context.device)

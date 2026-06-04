@@ -19,7 +19,6 @@ for serial, trajectory in trajectories.items():
     prediction = dict()
     prediction["reference"] = trajectory["reference"]
     prediction["prediction"] = buffer.getvalue()
-    prediction["positions"] = trajectory["positions"][index]
     predictions[serial] = prediction
 
 torch.save(predictions, output_path)

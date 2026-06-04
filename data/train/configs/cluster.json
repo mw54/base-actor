@@ -1,14 +1,14 @@
 {
     "database_db": "/home/wentao/base-actor/data/pdb/pdb.db",
-    "tablename": "inits",
-    "num_workers": 4,
+    "structure_type": "cluster",
+    "num_workers": 12,
     "logs_file": "/home/wentao/base-actor/data/pdb/logs/sample.log",
     "sampler_configs": {
         "simrna_binary": "/home/wentao/base-actor/packages/SimRNA/bin",
         "simrna_data": "/home/wentao/base-actor/packages/SimRNA/data",
-        "simrna_configs": "/home/wentao/base-actor/data/pdb/configs/inits.dat",
+        "simrna_configs": "/home/wentao/base-actor/data/pdb/configs/cluster.dat",
         "remc_number": 4,
-        "energy_percentile": 1.0,
+        "energy_percentile": 0.1,
         "cluster_threshold": 8.0
     },
     "simulator_configs": {

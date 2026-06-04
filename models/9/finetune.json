@@ -28,10 +28,10 @@
     },
     "environment_params": {
         "database": "/home/wentao/base-actor/data/train/train.db",
-        "source_tables": {"inits": 0.2, "simrna": 0.6, "refs": 0.2},
+        "source_types": {"initial": 0.2, "cluster": 0.6, "refs": 0.2},
         "reference_table": "refs",
-        "weight_column": "uniform",
-        "embedding_column": "onehot",
+        "weight_type": "uniform",
+        "embedding_type": "onehot",
         "device_workers": {"cuda:0": 4, "cuda:1": 2},
         "device": "cuda:1"
     },
@@ -45,7 +45,7 @@
         "num_layers": 6
     },
     "critic_params": {
-        "ensemble_size": 5,
+        "ensemble_size": 4,
         "embedding_channels": 4,
         "state_channels": 27,
         "action_channels": 9,

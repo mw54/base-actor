@@ -36,13 +36,13 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, database, source_tables, reference_table, weight_column, embedding_column, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, database, source_types, reference_table, weight_type, embedding_type, device_workers, device):
         # register parameters
         self.cursor = sqlite3.connect(database).cursor()
-        self.source_tables = source_tables
+        self.source_types = source_types
         self.reference_table = reference_table
-        self.weight_column = weight_column
-        self.embedding_column = embedding_column
+        self.weight_type = weight_type
+        self.embedding_type = embedding_type
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
 
@@ -94,30 +94,31 @@ class Environment:
     
     def spawn(self, data_queue, device_workers):
         for device, slots in device_workers.items():
-            self.cursor.execute(f"""
-                SELECT molecules.serial, weights.{self.weight_column}
+            self.cursor.execute("""
+                SELECT molecules.serial, weights.weight
                 FROM molecules
                 JOIN weights ON weights.molecule = molecules.serial
-            """)
+                WHERE weights.type = ?
+            """, (self.weight_type,))
             molecule_serials, molecule_weights = zip(*self.cursor.fetchall())
-            source_tables = list(self.source_tables.keys())
-            table_weights = list(self.source_tables.values())
+            source_types = list(self.source_types.keys())
+            table_weights = list(self.source_types.values())
             molecule_serials = random.choices(molecule_serials, weights=molecule_weights, k=slots)
-            source_tables = random.choices(source_tables, weights=table_weights, k=slots)
+            source_types = random.choices(source_types, weights=table_weights, k=slots)
 
-            for molecule_serial, source_table in zip(molecule_serials, source_tables):
-                self.cursor.execute(f"""
+            for molecule_serial, source_type in zip(molecule_serials, source_types):
+                self.cursor.execute("""
                     WITH
-                        embedding AS (SELECT * FROM embeddings WHERE molecule = {molecule_serial}),
-                        source AS (SELECT * FROM {source_table} WHERE molecule = {molecule_serial}),
-                        reference AS (SELECT * FROM {self.reference_table} WHERE molecule = {molecule_serial})
-                    SELECT source.serial, source.structure, reference.serial, reference.structure, embedding.{self.embedding_column}
+                        embedding AS (SELECT * FROM embeddings WHERE molecule = ? AND type = ?),
+                        source AS (SELECT * FROM structures WHERE molecule = ? AND type = ?),
+                        reference AS (SELECT * FROM structures WHERE molecule = ? AND type = 'reference')
+                    SELECT source.serial, source.structure, reference.serial, reference.structure, embedding.embedding
                     FROM embedding
                     JOIN source ON embedding.molecule = source.molecule
                     JOIN reference ON embedding.molecule = reference.molecule
                     ORDER BY RANDOM()
                     LIMIT 1
-                """)
+                """, (molecule_serial, self.embedding_type, molecule_serial, source_type, molecule_serial))
                 source_serial, source_structure, reference_serial, reference_structure, embedding_tensor = self.cursor.fetchone()
                 params = {
                     "source_structure": source_structure,
@@ -130,7 +131,7 @@ class Environment:
                 worker = Worker(data_queue, params)
                 worker.start()
                 self.workers.append(worker)
-                logger.info(f'instantiated simulation {worker.pid} on {device} with source {source_table}:{source_serial} and reference {self.reference_table}:{reference_serial}')
+                logger.info(f'instantiated simulation {worker.pid} on {device} with source {source_type}:{source_serial} and reference {self.reference_table}:{reference_serial}')
 
     def join(self):
         device_workers = dict()

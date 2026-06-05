@@ -1,0 +1,14 @@
+{
+    "predictions": {
+        "BaseActor": "/home/wentao/base-actor/results/benchmark/9/425984-initial.pt",
+        "SimRNA": "/home/wentao/base-actor/results/external/simrna/simrna.pt",
+        "SimRNA+BaseActor": "/home/wentao/base-actor/results/benchmark/9/425984-simrna.pt",
+        "AlphaFold3": "/home/wentao/base-actor/results/external/alphafold3/alphafold3.pt",
+        "AlphaFold3+BaseActor": "/home/wentao/base-actor/results/benchmark/9/425984-alphafold3.pt"
+    },
+    "num_workers": 6,
+    "score_names": ["rmsd", "lddt", "tm-score"],
+    "score_columns": ["RMSD", "lddt", "TM-score"],
+    "display_names": ["RMSD", "lDDT", "TM-score"],
+    "output_path": "9/global.csv"
+}

@@ -39,18 +39,25 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database, source_type,  embedding_type, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database, embedding_type, source_type, reference_type, device_workers, device):
         # register parameters
         self.cursor = sqlite3.connect(database).cursor()
-        self.source_type = source_type
-        self.embedding_type = embedding_type
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
         
-
         # prepare data
-        self.cursor.execute(f"SELECT serial FROM molecules")
-        self.molecule_serials = [v[0] for v in self.cursor.fetchall()]
+        self.cursor.execute(f"""
+            WITH
+                embedding AS (SELECT * FROM embeddings WHERE type = ?),
+                source AS (SELECT * FROM structures WHERE type = ?),
+                reference AS (SELECT * FROM structures WHERE type = ?)
+            SELECT molecules.identifier, source.serial, source.structure, reference.structure, embedding.embedding
+            FROM molecules
+            JOIN embedding on molecules.serial = embedding.molecule
+            JOIN source ON molecules.serial = source.molecule
+            JOIN reference ON molecules.serial = reference.molecule
+        """, (embedding_type, source_type, reference_type))
+        self.queue = self.cursor.fetchall()
 
         # load agent
         self.actor = agent.Actor(**actor_params).eval().to(device)
@@ -92,22 +99,8 @@ class Environment:
         return available, unavailable
     
     def spawn(self, data_queue, device_workers):
-        while len(self.molecule_serials) > 0 and sum(device_workers.values()) > 0:
-            molecule_serial = self.molecule_serials.pop()
-            self.cursor.execute(f"""
-                WITH
-                    embedding AS (SELECT * FROM embeddings WHERE molecule = ? AND type = ?),
-                    source AS (SELECT * FROM structures WHERE molecule = ? AND type = ?),
-                    reference AS (SELECT * FROM structures WHERE molecule = ? AND type = 'reference')
-                SELECT molecules.identifier, source.serial, source.structure, reference.structure, embedding.embedding
-                FROM molecules
-                JOIN embedding on molecules.serial = embedding.molecule
-                JOIN source ON molecules.serial = source.molecule
-                JOIN reference ON molecules.serial = reference.molecule
-                ORDER BY RANDOM()
-                LIMIT 1
-            """, (molecule_serial, self.embedding_type, molecule_serial, self.source_type, molecule_serial))
-            molecule_identifier, source_serial, source_structure, reference_structure, embedding_tensor = self.cursor.fetchone()
+        while len(self.queue) > 0 and sum(device_workers.values()) > 0:
+            molecule_identifier, source_serial, source_structure, reference_structure, embedding_tensor = self.queue.pop()
             device, = random.choices(list(device_workers.keys()), list(device_workers.values()), k=1)
             params = {
                 "identifier": f"{molecule_identifier}-{source_serial}",
@@ -144,7 +137,7 @@ class Environment:
 def main(queue_size, output_path, checkpoint, formatter_params, simulation_params, actor_params, critic_params, environment_params):
     trajectories = dict()
     environment = Environment(formatter_params, simulation_params, actor_params, critic_params, checkpoint, **environment_params)
-    with tqdm(total=len(environment.molecule_serials), desc="Test") as pbar, mp.Manager() as manager:
+    with tqdm(total=len(environment.queue), desc="Test") as pbar, mp.Manager() as manager:
         data_queue = manager.Queue(queue_size)
         environment.spawn(data_queue, dict(environment.device_workers))
         logger.info("simulations spawned")

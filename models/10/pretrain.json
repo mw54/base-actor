@@ -4,23 +4,23 @@
         "warmup_batch": 4096,
         "trainer_batch": 64,
         "buffer_batch": 4,
-        "start_steps": 0,
-        "stop_steps": 262144,
-        "update_steps": 256,
+        "start_steps": 262144,
+        "stop_steps": 524288,
+        "update_steps": 64,
         "plot_steps": 1024,
-        "save_steps": 4096,
-        "output_dir": "/home/wentao/base-actor/models/7"
+        "save_steps": 16384,
+        "output_dir": "/home/wentao/base-actor/models/10"
     },
     "formatter_params": {
         "metrics": {"RMSD": -1, "eRMSD": -1},
-        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 14.4},
-        "scale": 24,
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 18},
+        "scale": 48,
         "max_len": 96
     },
     "simulation_params": {
         "warmup": 4096,
         "interval": 1024,
-        "horizon": 256,
+        "horizon": 1024,
         "temperature": 310,
         "kappa": 0.13,
         "friction": 1.0,
@@ -28,11 +28,11 @@
     },
     "environment_params": {
         "database": "/home/wentao/base-actor/data/train/train.db",
-        "source_types": {"initial": 0.7, "cluster": 0.2, "refs": 0.1},
-        "reference_table": "refs",
         "weight_type": "uniform",
         "embedding_type": "onehot",
-        "device_workers": {"cuda:0": 4, "cuda:1": 2},
+        "source_types": {"initial": 0.6, "cluster": 0.2, "reference": 0.2},
+        "reference_type": "reference",
+        "device_workers": {"cuda:0": 6, "cuda:1": 2},
         "device": "cuda:1"
     },
     "actor_params": {
@@ -58,9 +58,9 @@
     "trainer_params": {
         "actor_optim": {"lr": 1e-4, "weight_decay": 0.0},
         "critic_optim": {"lr": 1e-4, "weight_decay": 0.0},
-        "checkpoint": null,
+        "checkpoint": "10/checkpoint_262144.pt",
         "alpha": 0.05,
-        "gamma": 0.99,
+        "gamma": 0.995,
         "tau": 0.005,
         "expectile": 0.8,
         "device": "cuda:1"
@@ -72,6 +72,6 @@
         "action_channels": 9,
         "max_len": 96,
         "capacity": 262144,
-        "combinations": [[0.0], [10.0]]
+        "combinations": [[0.0], [7.5]]
     }
 }

@@ -36,13 +36,13 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, database, source_types, reference_table, weight_type, embedding_type, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, database, weight_type, embedding_type, source_types, reference_type, device_workers, device):
         # register parameters
         self.cursor = sqlite3.connect(database).cursor()
-        self.source_types = source_types
-        self.reference_table = reference_table
         self.weight_type = weight_type
         self.embedding_type = embedding_type
+        self.source_types = source_types
+        self.reference_type = reference_type
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
 
@@ -111,14 +111,14 @@ class Environment:
                     WITH
                         embedding AS (SELECT * FROM embeddings WHERE molecule = ? AND type = ?),
                         source AS (SELECT * FROM structures WHERE molecule = ? AND type = ?),
-                        reference AS (SELECT * FROM structures WHERE molecule = ? AND type = 'reference')
+                        reference AS (SELECT * FROM structures WHERE molecule = ? AND type = ?)
                     SELECT source.serial, source.structure, reference.serial, reference.structure, embedding.embedding
                     FROM embedding
                     JOIN source ON embedding.molecule = source.molecule
                     JOIN reference ON embedding.molecule = reference.molecule
                     ORDER BY RANDOM()
                     LIMIT 1
-                """, (molecule_serial, self.embedding_type, molecule_serial, source_type, molecule_serial))
+                """, (molecule_serial, self.embedding_type, molecule_serial, source_type, molecule_serial, self.reference_type))
                 source_serial, source_structure, reference_serial, reference_structure, embedding_tensor = self.cursor.fetchone()
                 params = {
                     "source_structure": source_structure,
@@ -131,7 +131,7 @@ class Environment:
                 worker = Worker(data_queue, params)
                 worker.start()
                 self.workers.append(worker)
-                logger.info(f'instantiated simulation {worker.pid} on {device} with source {source_type}:{source_serial} and reference {self.reference_table}:{reference_serial}')
+                logger.info(f'instantiated simulation {worker.pid} on {device} with source {source_type}:{source_serial} and reference reference:{reference_serial}')
 
     def join(self):
         device_workers = dict()

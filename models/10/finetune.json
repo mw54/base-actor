@@ -4,8 +4,8 @@
         "warmup_batch": 4096,
         "trainer_batch": 64,
         "buffer_batch": 4,
-        "start_steps": 524288,
-        "stop_steps": 786432,
+        "start_steps": 262144,
+        "stop_steps": 524288,
         "update_steps": 64,
         "plot_steps": 1024,
         "save_steps": 16384,
@@ -20,7 +20,7 @@
     "simulation_params": {
         "warmup": 4096,
         "interval": 1024,
-        "horizon": 256,
+        "horizon": 1024,
         "temperature": 310,
         "kappa": 0.13,
         "friction": 1.0,
@@ -30,7 +30,7 @@
         "database": "/home/wentao/base-actor/data/train/train.db",
         "weight_type": "uniform",
         "embedding_type": "onehot",
-        "source_types": {"initial": 0.2, "cluster": 0.6, "reference": 0.2},
+        "source_types": {"initial": 0.6, "cluster": 0.2, "reference": 0.2},
         "reference_type": "reference",
         "device_workers": {"cuda:0": 6, "cuda:1": 2},
         "device": "cuda:1"
@@ -58,9 +58,9 @@
     "trainer_params": {
         "actor_optim": {"lr": 1e-4, "weight_decay": 0.0},
         "critic_optim": {"lr": 1e-4, "weight_decay": 0.0},
-        "checkpoint": "10/checkpoint_524288.pt",
+        "checkpoint": "10/checkpoint_262144.pt",
         "alpha": 0.05,
-        "gamma": 0.99,
+        "gamma": 0.995,
         "tau": 0.005,
         "expectile": 0.8,
         "device": "cuda:1"

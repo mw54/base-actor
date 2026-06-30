@@ -14,16 +14,12 @@ qs = list()
 
 for serial, trajectory in trajectories.items():
     xs.extend(trajectory[field_name][1:,metric_index].tolist())
-    qs.append(trajectory["values"])
+    qs.append(trajectory["values"].mean(dim=1))
 
-qs = torch.cat(qs, dim=0).transpose(0, 1)
-
-plt.figure(figsize=(5, 5), dpi=300)
-for i, q in enumerate(qs.numpy()):
-    plt.scatter(xs, q, label=f"Q{i}", marker=".", s=10)
+plt.figure(figsize=(3, 3), dpi=300)
+plt.scatter(xs, qs, marker=".", s=2)
 plt.xlabel(metric_name)
-plt.ylabel("Q-value")
-plt.legend()
+plt.ylabel("Mean Q-Value")
 plt.tight_layout()
 plt.savefig(output_path)
 plt.close()

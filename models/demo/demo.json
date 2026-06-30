@@ -1,12 +1,12 @@
 {
-    "source_structure": "/home/wentao/base-actor/data/examples/234-init.pdb",
-    "reference_structure": "/home/wentao/base-actor/data/examples/234-ref.pdb",
-    "embedding_tensor": "/home/wentao/base-actor/data/examples/234-embed.pt",
-    "iterations": 1024,
+    "source_structure": "/home/wentao/base-actor/data/examples/688-init.pdb",
+    "reference_structure": "/home/wentao/base-actor/data/examples/688-ref.pdb",
+    "embedding_tensor": "/home/wentao/base-actor/data/examples/688-embed.pt",
+    "iterations": 256,
     "device": "cuda:0",
     "formatter_params": {
-        "metrics": {"RMSD": -1, "lDDT": 1, "TM-score": 1, "eRMSD": -1, "INF": 1, "MCQ": -1},
-        "arguments": {"RMSD_heavy": true, "lDDT_radius": 15.0, "lDDT_thresholds": [1.0, 2.0, 4.0, 6.0], "eRMSD_cutoff": 2.4, "INF_type": "ALL"},
+        "metrics": {"RMSD": -1, "MCQ": -1},
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 2.4},
         "scale": 48,
         "max_len": 96
     },

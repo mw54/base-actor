@@ -4,8 +4,8 @@
         "warmup_batch": 4096,
         "trainer_batch": 64,
         "buffer_batch": 4,
-        "start_steps": 262144,
-        "stop_steps": 524288,
+        "start_steps": 0,
+        "stop_steps": 262144,
         "update_steps": 64,
         "plot_steps": 1024,
         "save_steps": 16384,
@@ -13,14 +13,14 @@
     },
     "formatter_params": {
         "metrics": {"RMSD": -1, "eRMSD": -1},
-        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 18},
+        "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 12},
         "scale": 48,
         "max_len": 96
     },
     "simulation_params": {
         "warmup": 4096,
         "interval": 1024,
-        "horizon": 1024,
+        "horizon": 256,
         "temperature": 310,
         "kappa": 0.13,
         "friction": 1.0,
@@ -58,9 +58,9 @@
     "trainer_params": {
         "actor_optim": {"lr": 1e-4, "weight_decay": 0.0},
         "critic_optim": {"lr": 1e-4, "weight_decay": 0.0},
-        "checkpoint": "10/checkpoint_262144.pt",
+        "checkpoint": null,
         "alpha": 0.05,
-        "gamma": 0.995,
+        "gamma": 0.99,
         "tau": 0.005,
         "expectile": 0.8,
         "device": "cuda:1"
@@ -72,6 +72,6 @@
         "action_channels": 9,
         "max_len": 96,
         "capacity": 262144,
-        "combinations": [[0.0], [7.5]]
+        "combinations": [[0.0], [12.0]]
     }
 }

@@ -1,0 +1,20 @@
+{
+    "predictions": {
+        "65536": "/home/wentao/base-actor/results/benchmark/10/65536.pt",
+        "131072": "/home/wentao/base-actor/results/benchmark/10/131072.pt",
+        "196608": "/home/wentao/base-actor/results/benchmark/10/196608.pt",
+        "262144": "/home/wentao/base-actor/results/benchmark/10/262144.pt",
+        "327680": "/home/wentao/base-actor/results/benchmark/10/327680.pt",
+        "393216": "/home/wentao/base-actor/results/benchmark/10/393216.pt",
+        "458752": "/home/wentao/base-actor/results/benchmark/10/458752.pt",
+        "524288": "/home/wentao/base-actor/results/benchmark/10/524288.pt",
+        "589824": "/home/wentao/base-actor/results/benchmark/10/589824.pt",
+        "655360": "/home/wentao/base-actor/results/benchmark/10/655360.pt",
+        "786432": "/home/wentao/base-actor/results/benchmark/10/786432.pt"
+    },
+    "num_workers": 6,
+    "score_names": ["rmsd", "lddt", "tm-score", "ermsd", "inf", "mcq"],
+    "score_columns": ["RMSD", "lddt", "TM-score", "BARNABA-eRMSD", "INF-ALL", "MCQ"],
+    "display_names": ["RMSD", "lDDT", "TM-score", "eRMSD", "INF", "MCQ"],
+    "output_path": "10/steps.csv"
+}

@@ -1,0 +1,10 @@
+{
+    "models": {
+        "RNADaemon": "/home/wentao/base-actor/models/10/checkpoint_786432.pt"
+    },
+    "keys": ["actor_grad"],
+    "scales": [1.0],
+    "window_size": 256,
+    "display_name": "Actor Gradient Norm",
+    "output_path": "10/actor.pdf"
+}

@@ -5,6 +5,9 @@ packages/
 *.pdb
 *.pt
 *.png
+*.svg
+*.pdf
 *.log
 *.dcd
 *.csv
+main.sh

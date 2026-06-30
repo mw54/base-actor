@@ -1,4 +1,5 @@
 import sys
+import os
 import pandas as pd
 import multiprocessing as mp
 import torch
@@ -24,11 +25,11 @@ def evaluate(args):
     return serial, scores
 
 df = {"model": list(), "serial": list(), "score": list(), "value": list()}
-for model_name, predictions_pt in configs["predictions"].items():
-    predictions = torch.load(predictions_pt, map_location="cpu", weights_only=False)
-    tasks = [(serial, prediction["prediction"], prediction["reference"], configs["score_names"], configs["score_columns"]) for serial, prediction in predictions.items()]
-    with mp.Pool(configs["num_workers"]) as pool:
-        for serial, scores in tqdm(pool.imap(evaluate, tasks), total=len(tasks), desc=model_name):
+with mp.Pool(configs["num_workers"]) as pool:
+    for model_name, predictions_pt in tqdm(configs["predictions"].items(), total=len(configs["predictions"]), desc="Benchmark"):
+        predictions = torch.load(predictions_pt, map_location="cpu", weights_only=False)
+        tasks = [(serial, prediction["prediction"], prediction["reference"], configs["score_names"], configs["score_columns"]) for serial, prediction in predictions.items()]
+        for serial, scores in pool.map(evaluate, tasks):
             for display_name, score in zip(configs["display_names"], scores):
                 df["model"].append(model_name)
                 df["serial"].append(serial)

@@ -252,7 +252,7 @@ class Interface:
             prediction_path = f"{workspace}/prediction.pdb"
             reference_path = f"{workspace}/reference.pdb"
             app.PDBFile.writeFile(self.context.reference.topology, self.context.reference.positions, file=reference_path)
-            app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(asNumpy=True), file=prediction_path)
+            app.PDBFile.writeFile(self.context.reference.topology, self.snapshot.getPositions(), file=prediction_path)
             if "RMSD" in self.context.metrics:
                 metrics["RMSD"] = rmsd(prediction_path, reference_path, self.context.arguments["RMSD_heavy"])
             if "TM-score" in self.context.metrics:

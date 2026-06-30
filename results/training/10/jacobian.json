@@ -1,0 +1,10 @@
+{
+    "models": {
+        "RNADaemon": "/home/wentao/base-actor/models/10/checkpoint_786432.pt"
+    },
+    "keys": ["log_jacobian"],
+    "scales": [1.0],
+    "window_size": 256,
+    "display_name": "Log Jacobian",
+    "output_path": "10/jacobian.pdf"
+}

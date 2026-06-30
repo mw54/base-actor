@@ -1,0 +1,10 @@
+{
+    "models": {
+        "RNADaemon": "/home/wentao/base-actor/models/10/checkpoint_786432.pt"
+    },
+    "keys": ["log_gaussian", "log_jacobian"],
+    "scales": [-1.0, 1.0],
+    "window_size": 256,
+    "display_name": "Action Entropy",
+    "output_path": "10/entropy.pdf"
+}

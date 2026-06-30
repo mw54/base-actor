@@ -1,4 +1,4 @@
-# base-actor
+# RNADaemon
 
 Reinforcement learning agent for RNA 3D structure prediction. The agent steers molecular dynamics (MD) trajectories toward native-like conformations by applying adaptive, non-conservative external forces within an OpenMM simulation environment.
 
@@ -12,7 +12,7 @@ The system is modeled as a Markov Decision Process:
 ## Repository Structure
 
 ```
-base-actor/
+RNADaemon/
 ├── data/                        # Data pipeline
 │   ├── initialize.py            # Create SQLite database schema
 │   ├── append.py                # Parse CIF files, fix structures, minimize, populate DB
@@ -56,13 +56,13 @@ base-actor/
 
 The project depends on several packages that require manual installation in addition to those available via pip.
 
-**Python dependencies**
+### Python dependencies
 
 ```bash
-pip install torch openmm pdbfixer biopython tqdm numpy matplotlib seaborn pandas scipy scikit-posthocs
+pip install torch openmm pdbfixer biopython tqdm numpy matplotlib seaborn pandas scipy scikit-posthocs rnadvisor
 ```
 
-**External packages**
+### External packages
 
 | Package | Purpose |
 |---|---|
@@ -76,7 +76,7 @@ pip install torch openmm pdbfixer biopython tqdm numpy matplotlib seaborn pandas
 
 ## Usage
 
-### 1. Build the database
+### Build the database
 
 ```bash
 # Initialise schema
@@ -98,7 +98,7 @@ python data/embed.py data/train/configs/embed.json
 
 Repeat the same steps with `data/test/` paths to build the test database.
 
-### 2. Train
+### Train
 
 ```bash
 export LOG_LEVEL=INFO
@@ -108,7 +108,7 @@ python models/main.py models/*/<config>.json
 
 Each JSON config controls the actor/critic architecture, SAC hyper-parameters, replay buffer capacity, simulation settings, and source-table sampling weights.
 
-### 3. Evaluate
+### Evaluate
 
 ```bash
 # Collect trajectories on the test set
@@ -124,13 +124,13 @@ python results/benchmark/models.py results/benchmark/*/models.csv data/test/test
 python results/benchmark/significance.py results/benchmark/*/models.csv results/benchmark/*/significance.csv
 ```
 
-### 4. Export actor weights
+### Export actor weights
 
 ```bash
 python models/export.py models/*/<config>.json models/*/<checkpoint>.pt models/demo/<actor>.pt
 ```
 
-### 5. Demo
+### Demo
 
 ```bash
 python models/demo.py models/demo/demo.json models/demo/<actor>.pt
@@ -148,5 +148,5 @@ All training and evaluation runs are controlled by JSON files. Key fields shared
 | `simulation_params` | MD temperature, friction, timestep, horizon length |
 | `formatter_params` | Active metrics and their reward signs, reward scale |
 | `environment_params` | Database path, source-table sampling weights |
-| `trainer_params` | SAC α, γ, τ, expectile, learning rates, checkpoint path |
+| `trainer_params` | SAC α, γ, τ, gradient clipping expectile, learning rates, checkpoint path |
 | `buffer_params` | Replay buffer capacity and reward combination weights |

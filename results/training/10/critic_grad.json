@@ -1,0 +1,10 @@
+{
+    "models": {
+        "RNADaemon": "/home/wentao/base-actor/models/10/checkpoint_786432.pt"
+    },
+    "keys": ["critic_grad"],
+    "scales": [1.0],
+    "window_size": 256,
+    "display_name": "Critics Gradient Norm",
+    "output_path": "10/critics.pdf"
+}

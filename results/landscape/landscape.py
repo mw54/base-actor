@@ -49,13 +49,14 @@ def metrics(positions:torch.Tensor, context:formatter.Context, metric_name:str):
     velocities = torch.zeros_like(positions, device=context.device)
     metrics = list()
     for pos, vel in zip(positions, velocities):
-        metric = formatter.Interface(context, None, pos, vel).metrics()[metric_name]
+        snapshot = app.Modeller(context.reference.topology, pos.cpu().numpy() * unit.angstrom)
+        metric = formatter.Interface(context, snapshot, pos, vel).metrics()[metric_name]
         metrics.append(metric)
     return torch.tensor(metrics, device=context.device, dtype=torch.float, requires_grad=False)
 
 def values(actor_params:dict, critic_params:str, checkpoint_pt:str, positions:torch.Tensor, context:formatter.Context):
     import agent
-    actor = agent.Actor(**actor_params, stochastic=False).to(context.device)
+    actor = agent.Actor(**actor_params).to(context.device)
     critics = agent.Critics(**critic_params).to(context.device)
     state_dict = torch.load(checkpoint_pt, map_location="cpu", weights_only=False)
     actor.load_state_dict(state_dict["actor"])
@@ -68,21 +69,18 @@ def values(actor_params:dict, critic_params:str, checkpoint_pt:str, positions:to
     for pos, vel in zip(positions, velocities):
         state = formatter.Interface(context, None, pos, vel).state()[None,:]
         with torch.no_grad():
-            action = actor(embedding, state, mask)
+            action = actor(embedding, state, mask, stochastic=False)
             value = critics.evaluate(embedding, state, action, mask, sample=None, minimum=False)
         values.append(value)
     return torch.cat(values, dim=0)
 
 def plot(axes:torch.Tensor, landscape:torch.Tensor, trajectory:torch.Tensor, source:torch.Tensor, reference:torch.Tensor, levels:str, label:str, title:str, path:str):
-    plt.figure(figsize=(6, 5), dpi=300)
+    plt.figure(figsize=(4, 3), dpi=300)
     ct = plt.contourf(*[axis.cpu() for axis in axes], landscape.cpu(), levels=levels, cmap="viridis")
     plt.plot(trajectory[:,0].cpu(), trajectory[:,1].cpu(), color="white", path_effects=[pe.Stroke(linewidth=2, foreground='dimgrey'), pe.Normal()], label="Trajectory")
     plt.scatter(source[:,0].cpu(), source[:,1].cpu(), color="white", edgecolors="dimgrey", linewidth=0.3, marker="^", zorder=3, label="Initialization")
     plt.scatter(reference[:,0].cpu(), reference[:,1].cpu(), color="white", edgecolors="dimgrey", linewidth=0.3, marker="s", zorder=3, label="Reference")
     plt.colorbar(ct, label=label, pad=0.02, shrink=0.8)
-    plt.xlabel("tIC1")
-    plt.ylabel("tIC2")
-    plt.legend()
     plt.title(title)
     plt.tight_layout()
     plt.savefig(path)
@@ -128,4 +126,4 @@ for serial, trajectory in tqdm(trajectories.items(), desc="Plotting"):
     landscape = landscape.reshape(axes[0].size(0), axes[0].size(1))
 
     # plot landscape, trajectory and mark reference
-    plot(axes, landscape, trajectory, source, reference, **configs["plot_params"], title=serial, path=f"{configs['output_dir']}/{configs['mode']}_{serial}.png")
+    plot(axes, landscape, trajectory, source, reference, **configs["plot_params"], title=serial, path=f"{configs['output_dir']}/{configs['mode']}_{serial}.pdf")

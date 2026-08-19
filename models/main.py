@@ -3,13 +3,11 @@ import environment
 import multiprocessing as mp
 import json
 import sys
-import os
 
 mp.set_start_method('spawn', force=True)
 
 if __name__ == "__main__":
     configs = json.load(open(sys.argv[1], "r"))
-    open(os.environ['LOG_FILE'], "w")
     env_params = {
         "formatter_params": configs["formatter_params"], 
         "simulation_params": configs["simulation_params"], 

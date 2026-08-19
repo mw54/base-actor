@@ -5,6 +5,7 @@ import openmm.unit as unit
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from tqdm import tqdm
+import sqlite3
 import sys
 import io
 import json
@@ -88,13 +89,16 @@ def plot(axes:torch.Tensor, landscape:torch.Tensor, trajectory:torch.Tensor, sou
 
 
 configs = json.load(open(sys.argv[1], "r"))
+database = sqlite3.connect(configs["database_db"])
+molecule_identifier = dict(database.execute("SELECT serial, identifier FROM molecules").fetchall())
 trajectories = torch.load(configs["trajectories_pt"], map_location="cpu", weights_only=False)
 
-for serial, trajectory in tqdm(trajectories.items(), desc="Plotting"):
+for trajectory in tqdm(trajectories, desc="Plotting"):
     # load trajectory and reference structures
-    source_structure = app.PDBFile(io.StringIO(trajectory["initialization"]))
-    reference_structure = app.PDBFile(io.StringIO(trajectory["reference"]))
-    embedding_tensor = torch.load(io.BytesIO(trajectory["embedding"]), map_location="cpu", weights_only=False)
+    identifier = molecule_identifier[trajectory["molecule"]]
+    source_structure = app.PDBFile(io.StringIO(database.execute("SELECT structure FROM structures WHERE serial = ?", (trajectory["source"],)).fetchone()[0]))
+    reference_structure = app.PDBFile(io.StringIO(database.execute("SELECT structure FROM structures WHERE molecule = ? AND type = 'reference'", (trajectory["molecule"],)).fetchone()[0]))
+    embedding_tensor = torch.load(io.BytesIO(database.execute("SELECT embedding FROM embeddings WHERE serial = ?", (trajectory["embedding"],)).fetchone()[0]), map_location="cpu", weights_only=False)
     reference_structure = formatter.match(reference_structure, source_structure)
     context = formatter.Context(reference_structure, embedding_tensor, **configs["formatter_params"], device=configs["device"])
 
@@ -126,4 +130,4 @@ for serial, trajectory in tqdm(trajectories.items(), desc="Plotting"):
     landscape = landscape.reshape(axes[0].size(0), axes[0].size(1))
 
     # plot landscape, trajectory and mark reference
-    plot(axes, landscape, trajectory, source, reference, **configs["plot_params"], title=serial, path=f"{configs['output_dir']}/{configs['mode']}_{serial}.pdf")
+    plot(axes, landscape, trajectory, source, reference, **configs["plot_params"], title=identifier, path=f"{configs['output_dir']}/{configs['mode']}_{identifier}.pdf")

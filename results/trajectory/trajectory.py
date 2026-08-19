@@ -12,8 +12,8 @@ from tqdm import tqdm
 
 mp.set_start_method('spawn', force=True)
 logging.basicConfig(
-    level=os.environ["LOG_LEVEL"], 
-    filename=os.environ["LOG_FILE"],
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     filemode='a',
     format='%(asctime)s, %(levelname)s, %(name)s (%(process)d): %(message)s'
 )
@@ -39,9 +39,9 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database, embedding_type, source_type, reference_type, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database_db, embedding_type, source_type, reference_type, device_workers, device):
         # register parameters
-        self.cursor = sqlite3.connect(database).cursor()
+        self.cursor = sqlite3.connect(database_db).cursor()
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
         
@@ -51,7 +51,7 @@ class Environment:
                 embedding AS (SELECT * FROM embeddings WHERE type = ?),
                 source AS (SELECT * FROM structures WHERE type = ?),
                 reference AS (SELECT * FROM structures WHERE type = ?)
-            SELECT molecules.identifier, source.serial, source.structure, reference.structure, embedding.embedding
+            SELECT molecules.serial, source.serial, embedding.serial, source.structure, reference.structure, embedding.embedding
             FROM molecules
             JOIN embedding on molecules.serial = embedding.molecule
             JOIN source ON molecules.serial = source.molecule
@@ -100,10 +100,12 @@ class Environment:
     
     def spawn(self, data_queue, device_workers):
         while len(self.queue) > 0 and sum(device_workers.values()) > 0:
-            molecule_identifier, source_serial, source_structure, reference_structure, embedding_tensor = self.queue.pop()
+            molecule_serial, source_serial, embedding_serial, source_structure, reference_structure, embedding_tensor = self.queue.pop()
             device, = random.choices(list(device_workers.keys()), list(device_workers.values()), k=1)
             params = {
-                "identifier": f"{molecule_identifier}-{source_serial}",
+                "molecule_serial": molecule_serial,
+                "source_serial": source_serial,
+                "embedding_serial": embedding_serial,
                 "source_structure": source_structure,
                 "reference_structure": reference_structure,
                 "embedding_tensor": embedding_tensor,
@@ -135,7 +137,7 @@ class Environment:
         return device_workers
 
 def main(queue_size, output_path, checkpoint, formatter_params, simulation_params, actor_params, critic_params, environment_params):
-    trajectories = dict()
+    trajectories = list()
     environment = Environment(formatter_params, simulation_params, actor_params, critic_params, checkpoint, **environment_params)
     with tqdm(total=len(environment.queue), desc="Test") as pbar, mp.Manager() as manager:
         data_queue = manager.Queue(queue_size)
@@ -146,8 +148,8 @@ def main(queue_size, output_path, checkpoint, formatter_params, simulation_param
             logger.debug(f"worker status, available={available}, unavailable={unavailable}")
             device_workers = environment.join()
             while not data_queue.empty():
-                identifier, trajectory = data_queue.get()
-                trajectories[identifier] = trajectory
+                trajectory = data_queue.get()
+                trajectories.append(trajectory)
             if device_workers:
                 pbar.update(sum(device_workers.values()))
                 environment.spawn(data_queue, device_workers)
@@ -155,5 +157,4 @@ def main(queue_size, output_path, checkpoint, formatter_params, simulation_param
 
 if __name__ == "__main__":
     configs = json.load(open(sys.argv[1], "r"))
-    open(os.environ['LOG_FILE'], "w")
     main(**configs)

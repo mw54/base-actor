@@ -10,7 +10,7 @@ title = sys.argv[3]
 output_path = sys.argv[4]
 
 cursor = sqlite3.connect(database_db).cursor()
-cursor.execute("SELECT sequence FROM molecules;")
+cursor.execute("SELECT sequence FROM molecules")
 
 df = {"base": [], "proportion": []}
 for sequence, in cursor.fetchall():
@@ -25,6 +25,7 @@ sns.stripplot(df, x="base", y="proportion", size=marker_size)
 sns.boxplot(df, x="base", y="proportion", showfliers=False, boxprops={'facecolor': 'None'})
 plt.xlabel("Nucleotide")
 plt.ylabel("Proportion")
+plt.ylim(-0.05, 0.69)
 plt.title(title)
 plt.tight_layout()
 plt.savefig(output_path)

@@ -1,7 +1,7 @@
 {
     "queue_size": 256,
     "output_path": "10/163840.pt",
-    "checkpoint": "/home/wentao/base-actor/models/10/checkpoint_163840.pt",
+    "checkpoint": "/home/wentao/RNADaemon/models/10/checkpoint_163840.pt",
     "formatter_params": {
         "metrics": {"RMSD": -1, "eRMSD": -1},
         "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 12},
@@ -13,12 +13,12 @@
         "interval": 1024,
         "horizon": 256,
         "temperature": 310,
-        "kappa": 0.13,
+        "kappa": 1.3,
         "friction": 1.0,
         "timestep": 0.001
     },
     "environment_params": {
-        "database": "/home/wentao/base-actor/data/test/test.db",
+        "database_db": "/home/wentao/RNADaemon/data/test/test.db",
         "embedding_type": "onehot",
         "source_type": "initial",
         "reference_type": "reference",

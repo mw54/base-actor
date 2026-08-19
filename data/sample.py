@@ -1,6 +1,7 @@
 import sqlite3
 from tqdm import tqdm
 import glob
+import os
 import io
 import sys
 import json
@@ -140,8 +141,8 @@ if __name__ == "__main__":
     configs = json.load(open(configs_json, "r"))
 
     logging.basicConfig(
-        level=logging.INFO, 
-        filename=configs['logs_file'], 
+        level=os.environ.get("LOG_LEVEL", logging.INFO), 
+        filename=os.environ.get('LOG_FILE', "/dev/null"),
         filemode='w',
         format='[%(asctime)s, %(levelname)s]: %(message)s'
     )

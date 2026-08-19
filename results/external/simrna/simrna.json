@@ -1,13 +1,13 @@
 {
-    "database_db": "/home/wentao/base-actor/data/test/test.db",
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
     "num_workers": 7,
     "sampler_configs": {
-        "simrna_binary": "/home/wentao/base-actor/packages/SimRNA/bin",
-        "simrna_data": "/home/wentao/base-actor/packages/SimRNA/data",
-        "simrna_configs": "/home/wentao/base-actor/results/external/simrna/simrna.dat",
+        "simrna_binary": "/home/wentao/RNADaemon/packages/SimRNA/bin",
+        "simrna_data": "/home/wentao/RNADaemon/packages/SimRNA/data",
+        "simrna_configs": "/home/wentao/RNADaemon/results/external/simrna/simrna.dat",
         "remc_number": 4,
         "energy_percentile": 0.1,
         "cluster_threshold": 4.0
     },
-    "output_dir": "/home/wentao/base-actor/results/external/simrna"
+    "output_dir": "/home/wentao/RNADaemon/results/external/simrna"
 }

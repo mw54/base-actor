@@ -1,14 +1,7 @@
 {
-    "predictions": {
-        "Initial": "/home/wentao/base-actor/results/external/initial/initial.pt",
-        "RNADaemon": "/home/wentao/base-actor/results/benchmark/10/786432.pt",
-        "SimRNA": "/home/wentao/base-actor/results/external/simrna/simrna.pt",
-        "FARFAR2": "/home/wentao/base-actor/results/external/farfar2/farfar2.pt",
-        "AlphaFold3": "/home/wentao/base-actor/results/external/alphafold3/alphafold3.pt"
-    },
-    "num_workers": 6,
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
+    "method_display": {"initial": "Initial", "unbiased": "Unbiased MD", "786432": "RNADaemon", "simrna": "SimRNA", "farfar2": "FARFAR2", "rhofold": "RhoFold+", "alphafold3": "AlphaFold 3", "trrosettarna": "trRosettaRNA"},
     "score_names": ["rmsd", "lddt", "tm-score", "ermsd", "inf", "mcq"],
-    "score_columns": ["RMSD", "lddt", "TM-score", "BARNABA-eRMSD", "INF-ALL", "MCQ"],
-    "display_names": ["RMSD", "lDDT", "TM-score", "eRMSD", "INF", "MCQ"],
+    "metric_display": {"RMSD": "RMSD", "lddt": "lDDT", "TM-score": "TM-score", "BARNABA-eRMSD": "eRMSD", "INF-ALL": "INF", "MCQ": "MCQ"},
     "output_path": "10/models.csv"
 }

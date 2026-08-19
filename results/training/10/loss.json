@@ -1,6 +1,6 @@
 {
     "models": {
-        "RNADaemon": "/home/wentao/base-actor/models/10/checkpoint_786432.pt"
+        "RNADaemon": "/home/wentao/RNADaemon/models/10/checkpoint_786432.pt"
     },
     "keys": ["critic_loss"],
     "scales": [1.0],

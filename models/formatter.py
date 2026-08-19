@@ -14,8 +14,8 @@ import io
 import os
 
 logging.basicConfig(
-    level=os.environ["LOG_LEVEL"], 
-    filename=os.environ["LOG_FILE"],
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     filemode='a',
     format='%(asctime)s, %(levelname)s, %(name)s (%(process)d): %(message)s'
 )
@@ -135,7 +135,7 @@ def inf(prediction_path:str, reference_path:str, type:str="ALL"):
     INF = comparer.INF(prediction, reference, type=type)
     return INF
 
-def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/base-actor/packages/mcq4structures/mcq-cli/mcq-local"):
+def mcq(prediction_path:str, reference_path:str, directory:str, mcq_local:str="/home/wentao/RNADaemon/packages/mcq4structures/mcq-cli/mcq-local"):
     output = sp.run([mcq_local, "-d", directory, "-t", reference_path, prediction_path], capture_output=True, text=True, check=True).stdout
     MCQ = float(output.split("\n")[0].split(" ")[1])
     return MCQ

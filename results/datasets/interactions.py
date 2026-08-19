@@ -37,7 +37,7 @@ def worker(args):
     return molecule, proportions
 
 cursor = sqlite3.connect(database_db).cursor()
-cursor.execute("WITH refs AS (SELECT * FROM structures WHERE type = 'reference') SELECT molecules.serial, molecules.length, refs.structure FROM refs JOIN molecules ON molecules.serial = refs.molecule;")
+cursor.execute("WITH refs AS (SELECT * FROM structures WHERE type = 'reference') SELECT molecules.serial, molecules.length, refs.structure FROM refs JOIN molecules ON molecules.serial = refs.molecule")
 tasks = cursor.fetchall()
 df = {"molecule": [], "interaction": [], "proportion": []}
 with mp.Pool(num_workers) as pool:
@@ -54,6 +54,7 @@ sns.stripplot(df, x="interaction", y="proportion", size=marker_size)
 sns.boxplot(df, x="interaction", y="proportion", showfliers=False, boxprops={'facecolor': 'None'})
 plt.xlabel("Interaction")
 plt.ylabel("Proportion")
+plt.ylim(-0.05, 1.05)
 plt.xticks(rotation=20, ha='right')
 plt.title(title)
 plt.tight_layout()

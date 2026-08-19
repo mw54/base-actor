@@ -8,7 +8,7 @@ title = sys.argv[3]
 output_path = sys.argv[4]
 
 cursor = sqlite3.connect(database_db).cursor()
-cursor.execute("SELECT length FROM molecules;")
+cursor.execute("SELECT length FROM molecules")
 data, = zip(*cursor.fetchall())
 
 plt.figure(figsize=(3, 3), dpi=300)

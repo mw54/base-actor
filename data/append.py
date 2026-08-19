@@ -7,14 +7,15 @@ import openmm.app as app
 import openmm.unit as unit
 import glob
 import io
+import os
 import sys
 import sqlite3
 import logging
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     format="%(asctime)s, %(levelname)s, %(message)s",
-    filename="logs/append.log",
     filemode="w"
 )
 
@@ -22,10 +23,10 @@ logger = logging.getLogger("append")
 
 class Processor:
     def __init__(self, temperature, kappa, friction, timestep, platform):
-        self.temperature = temperature
-        self.kappa = kappa
-        self.friction = friction
-        self.timestep = timestep
+        self.temperature = temperature * unit.kelvin
+        self.kappa = kappa / unit.nanometer
+        self.friction = friction / unit.picosecond
+        self.timestep = timestep * unit.picoseconds
         self.forcefield = ['amber14/RNA.OL3.xml', 'implicit/gbn2.xml']
         self.platform = platform
 
@@ -85,8 +86,8 @@ class Processor:
         logger.info(f"removed insertion codes from {path}")
 
         # minimize structure
-        system = forcefield.createSystem(modeller.topology, nonbondedMethod=app.NoCutoff, constraints=app.HBonds, implicitSolventKappa=self.kappa/unit.nanometer)
-        integrator = mm.LangevinIntegrator(self.temperature*unit.kelvin, self.friction/unit.picosecond, self.timestep*unit.picoseconds)
+        system = forcefield.createSystem(modeller.topology, nonbondedMethod=app.NoCutoff, constraints=app.HBonds, implicitSolventKappa=self.kappa)
+        integrator = mm.LangevinIntegrator(self.temperature, self.friction, self.timestep)
         platform = mm.Platform.getPlatformByName(self.platform)
         simulation = app.Simulation(modeller.topology, system, integrator, platform)
         simulation.context.setPositions(modeller.positions)

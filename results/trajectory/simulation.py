@@ -8,8 +8,8 @@ import os
 import io
 
 logging.basicConfig(
-    level=os.environ["LOG_LEVEL"], 
-    filename=os.environ["LOG_FILE"],
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     filemode='a',
     format='%(asctime)s, %(levelname)s, %(name)s (%(process)d): %(message)s'
 )
@@ -22,7 +22,7 @@ OPENMM_DEVICE = {
 }
 
 class Simulation:
-    def __init__(self, source_structure, reference_structure, embedding_tensor, formatter_params, warmup=16384, interval=4096, horizon=1024, temperature=310, kappa=0.13, friction=1.0, timestep=0.001, device='cuda:0'):
+    def __init__(self, source_structure, reference_structure, embedding_tensor, formatter_params, warmup=16384, interval=4096, horizon=1024, temperature=310, kappa=1.3, friction=1.0, timestep=0.001, device='cuda:0'):
         source_structure = app.PDBFile(source_structure)
         reference_structure = app.PDBFile(reference_structure)
         embedding_tensor = torch.load(embedding_tensor, map_location="cpu", weights_only=False)
@@ -34,7 +34,7 @@ class Simulation:
         # setup simulation
         forcefield = app.ForceField('amber14/RNA.OL3.xml', 'implicit/gbn2.xml')
         integrator = mm.LangevinIntegrator(temperature*unit.kelvin, friction/unit.picosecond, timestep*unit.picoseconds)
-        system = forcefield.createSystem(source_structure.topology, constraints=app.HBonds, implicitSolventKappa=kappa/unit.angstrom)
+        system = forcefield.createSystem(source_structure.topology, constraints=app.HBonds, implicitSolventKappa=kappa/unit.nanometer)
         system.addForce(self.context.forces)
         if len(device.split(":")) > 1:
             platform = mm.Platform.getPlatformByName(OPENMM_DEVICE[device.split(":")[0]])
@@ -79,15 +79,15 @@ class Simulation:
         snapshot = self.simulation.context.getState(positions=True, velocities=True)
         self.interface = self.context.interface(snapshot)
 
-def main(state_queue, action_queue, data_queue, worker_stop, identifier, source_structure, reference_structure, embedding_tensor, device, formatter_params, simulation_params):
+def main(state_queue, action_queue, data_queue, worker_stop, molecule_serial, source_serial, embedding_serial, source_structure, reference_structure, embedding_tensor, device, formatter_params, simulation_params):
     simulation = Simulation(io.StringIO(source_structure), io.StringIO(reference_structure), io.BytesIO(embedding_tensor), formatter_params, device=device, **simulation_params)
     embedding = simulation.context.embedding.cpu()
     mask = simulation.context.mask.cpu()
     this_positions, this_velocities, this_state, this_metrics = simulation.observe("cpu")
     trajectory = {
-        "initialization": source_structure,
-        "reference": reference_structure,
-        "embedding": embedding_tensor,
+        "molecule": molecule_serial,
+        "source": source_serial,
+        "embedding": embedding_serial,
         "positions": [],
         "velocities": [],
         "metrics": [],
@@ -135,5 +135,6 @@ def main(state_queue, action_queue, data_queue, worker_stop, identifier, source_
 
     for key in ["positions", "velocities", "metrics", "states", "actions", "rewards", "values"]:
         trajectory[key] = torch.stack(trajectory[key])
-    data_queue.put((identifier, trajectory))
+    
+    data_queue.put(trajectory)
     worker_stop.set()

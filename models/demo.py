@@ -14,7 +14,7 @@ OPENMM_DEVICE = {
 }
 
 class Simulation:
-    def __init__(self, source_structure, reference_structure, embedding_tensor, formatter_params, report_interval, report_basepath, warmup_steps=16384, action_interval=1024, temperature=310, kappa=0.13, friction=1.0, timestep=0.001, device='CUDA:0'):
+    def __init__(self, source_structure, reference_structure, embedding_tensor, formatter_params, report_interval, report_basepath, warmup_steps=16384, action_interval=1024, temperature=310, kappa=1.3, friction=1.0, timestep=0.001, device='CUDA:0'):
         source_structure = app.PDBFile(source_structure)
         reference_structure = app.PDBFile(reference_structure)
         embedding_tensor = torch.load(embedding_tensor, map_location="cpu", weights_only=False)
@@ -26,7 +26,7 @@ class Simulation:
         # setup simulation
         forcefield = app.ForceField('amber14/RNA.OL3.xml', 'implicit/gbn2.xml')
         integrator = mm.LangevinIntegrator(temperature*unit.kelvin, friction/unit.picosecond, timestep*unit.picoseconds)
-        system = forcefield.createSystem(source_structure.topology, constraints=app.HBonds, implicitSolventKappa=kappa/unit.angstrom)
+        system = forcefield.createSystem(source_structure.topology, constraints=app.HBonds, implicitSolventKappa=kappa/unit.nanometer)
         system.addForce(self.context.forces)
         if len(device.split(":")) > 1:
             platform = mm.Platform.getPlatformByName(OPENMM_DEVICE[device.split(":")[0]])

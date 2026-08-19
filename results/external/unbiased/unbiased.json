@@ -1,0 +1,16 @@
+{
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
+    "structure_type": "initial",
+    "num_workers": 4,
+    "simulator_configs": {
+        "warmup": 4096,
+        "iterations": 256,
+        "interval": 1024,
+        "temperature": 310,
+        "kappa": 1.3,
+        "friction": 1.0,
+        "timestep": 0.001,
+        "device": "cuda:0"
+    },
+    "output_dir": "/home/wentao/RNADaemon/results/external/unbiased"
+}

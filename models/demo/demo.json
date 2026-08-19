@@ -1,7 +1,7 @@
 {
-    "source_structure": "/home/wentao/base-actor/data/examples/688-init.pdb",
-    "reference_structure": "/home/wentao/base-actor/data/examples/688-ref.pdb",
-    "embedding_tensor": "/home/wentao/base-actor/data/examples/688-embed.pt",
+    "source_structure": "/home/wentao/RNADaemon/data/examples/688-init.pdb",
+    "reference_structure": "/home/wentao/RNADaemon/data/examples/688-ref.pdb",
+    "embedding_tensor": "/home/wentao/RNADaemon/data/examples/688-embed.pt",
     "iterations": 256,
     "device": "cuda:0",
     "formatter_params": {
@@ -12,11 +12,11 @@
     },
     "simulation_params": {
         "report_interval": 256,
-        "report_basepath": "/home/wentao/base-actor/models/demo/report",
+        "report_basepath": "/home/wentao/RNADaemon/models/demo/report",
         "warmup_steps": 4096,
         "action_interval": 1024,
         "temperature": 310,
-        "kappa": 0.13,
+        "kappa": 1.3,
         "friction": 1.0,
         "timestep": 0.001,
         "device": "cuda:1"

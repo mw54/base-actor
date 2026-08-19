@@ -75,8 +75,8 @@ if __name__ == "__main__":
     configs = json.load(open(configs_json, "r"))
 
     logging.basicConfig(
-        level=logging.INFO, 
-        filename=os.environ['LOG_FILE'], 
+        level=os.environ.get("LOG_LEVEL", logging.INFO), 
+        filename=os.environ.get('LOG_FILE', "/dev/null"),
         filemode='w',
         format='[%(asctime)s, %(levelname)s]: %(message)s'
     )

@@ -1,7 +1,8 @@
 {
     "mode": "values",
-    "trajectories_pt": "/home/wentao/base-actor/results/trajectory/10/786432.pt",
-    "checkpoint_pt": "/home/wentao/base-actor/models/10/checkpoint_786432.pt",
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
+    "trajectories_pt": "/home/wentao/RNADaemon/results/trajectory/10/786432.pt",
+    "checkpoint_pt": "/home/wentao/RNADaemon/models/10/checkpoint_786432.pt",
     "lag_frames": 1,
     "metric_name": "eRMSD",
     "device": "cuda:0",

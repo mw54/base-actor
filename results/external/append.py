@@ -9,11 +9,12 @@ import io
 import sys
 import sqlite3
 import logging
+import os
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     format="%(asctime)s, %(levelname)s, %(message)s",
-    filename='append.log',
     filemode="w"
 )
 
@@ -21,10 +22,10 @@ logger = logging.getLogger("append")
 
 class Processor:
     def __init__(self, temperature, kappa, friction, timestep, platform):
-        self.temperature = temperature
-        self.kappa = kappa
-        self.friction = friction
-        self.timestep = timestep
+        self.temperature = temperature * unit.kelvin
+        self.kappa = kappa / unit.nanometer
+        self.friction = friction / unit.picosecond
+        self.timestep = timestep * unit.picoseconds
         self.forcefield = ['amber14/RNA.OL3.xml', 'implicit/gbn2.xml']
         self.platform = platform
 
@@ -70,8 +71,8 @@ class Processor:
         logger.info(f"removed insertion codes from {path}")
 
         # minimize structure
-        system = forcefield.createSystem(modeller.topology, nonbondedMethod=app.NoCutoff, constraints=app.HBonds, implicitSolventKappa=self.kappa/unit.nanometer)
-        integrator = mm.LangevinIntegrator(self.temperature*unit.kelvin, self.friction/unit.picosecond, self.timestep*unit.picoseconds)
+        system = forcefield.createSystem(modeller.topology, nonbondedMethod=app.NoCutoff, constraints=app.HBonds, implicitSolventKappa=self.kappa)
+        integrator = mm.LangevinIntegrator(self.temperature, self.friction, self.timestep)
         platform = mm.Platform.getPlatformByName(self.platform)
         simulation = app.Simulation(modeller.topology, system, integrator, platform)
         simulation.context.setPositions(modeller.positions)
@@ -100,12 +101,15 @@ if __name__ == "__main__":
     input_files = sys.argv[1]
     database_db = sys.argv[2]
     structure_type = sys.argv[3]
+    num_workers = int(sys.argv[4])
     files = glob.glob(input_files)
     processor = Processor(310, 1.3, 1.0, 0.001, 'CUDA')
     conn = sqlite3.connect(database_db)
     cursor = conn.cursor()
-    with mp.Pool(4) as pool:
+    with mp.Pool(num_workers) as pool:
         for args in tqdm(pool.imap_unordered(worker, files), total=len(files), desc="Append"):
             if args is not None:
                 serial, structure = args
                 cursor.execute("INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, structure_type, structure))
+
+    conn.commit()

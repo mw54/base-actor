@@ -9,8 +9,8 @@ import io
 import os
 
 logging.basicConfig(
-    level=os.environ["LOG_LEVEL"], 
-    filename=os.environ["LOG_FILE"],
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     filemode='a',
     format='%(asctime)s, %(levelname)s, %(name)s (%(process)d): %(message)s'
 )

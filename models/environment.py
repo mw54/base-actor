@@ -9,8 +9,8 @@ import random
 
 mp.set_start_method('spawn', force=True)
 logging.basicConfig(
-    level=os.environ["LOG_LEVEL"], 
-    filename=os.environ["LOG_FILE"],
+    level=os.environ.get("LOG_LEVEL", logging.INFO), 
+    filename=os.environ.get('LOG_FILE', "/dev/null"),
     filemode='a',
     format='%(asctime)s, %(levelname)s, %(name)s (%(process)d): %(message)s'
 )
@@ -36,9 +36,9 @@ class Worker(mp.Process):
             return self.state_queue.get(timeout=timeout)
     
 class Environment:
-    def __init__(self, formatter_params, simulation_params, actor_params, database, weight_type, embedding_type, source_types, reference_type, device_workers, device):
+    def __init__(self, formatter_params, simulation_params, actor_params, database_db, weight_type, embedding_type, source_types, reference_type, device_workers, device):
         # register parameters
-        self.cursor = sqlite3.connect(database).cursor()
+        self.cursor = sqlite3.connect(database_db).cursor()
         self.weight_type = weight_type
         self.embedding_type = embedding_type
         self.source_types = source_types

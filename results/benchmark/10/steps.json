@@ -1,20 +1,7 @@
 {
-    "predictions": {
-        "65536": "/home/wentao/base-actor/results/benchmark/10/65536.pt",
-        "131072": "/home/wentao/base-actor/results/benchmark/10/131072.pt",
-        "196608": "/home/wentao/base-actor/results/benchmark/10/196608.pt",
-        "262144": "/home/wentao/base-actor/results/benchmark/10/262144.pt",
-        "327680": "/home/wentao/base-actor/results/benchmark/10/327680.pt",
-        "393216": "/home/wentao/base-actor/results/benchmark/10/393216.pt",
-        "458752": "/home/wentao/base-actor/results/benchmark/10/458752.pt",
-        "524288": "/home/wentao/base-actor/results/benchmark/10/524288.pt",
-        "589824": "/home/wentao/base-actor/results/benchmark/10/589824.pt",
-        "655360": "/home/wentao/base-actor/results/benchmark/10/655360.pt",
-        "786432": "/home/wentao/base-actor/results/benchmark/10/786432.pt"
-    },
-    "num_workers": 6,
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
+    "method_display": {"65536": "65536", "131072": "131072", "196608": "196608", "262144": "262144", "327680": "327680", "393216": "393216", "458752": "458752", "524288": "524288", "589824": "589824", "655360": "655360", "720896": "720896", "786432": "786432"},
     "score_names": ["rmsd", "lddt", "tm-score", "ermsd", "inf", "mcq"],
-    "score_columns": ["RMSD", "lddt", "TM-score", "BARNABA-eRMSD", "INF-ALL", "MCQ"],
-    "display_names": ["RMSD", "lDDT", "TM-score", "eRMSD", "INF", "MCQ"],
+    "metric_display": {"RMSD": "RMSD", "lddt": "lDDT", "TM-score": "TM-score", "BARNABA-eRMSD": "eRMSD", "INF-ALL": "INF", "MCQ": "MCQ"},
     "output_path": "10/steps.csv"
 }

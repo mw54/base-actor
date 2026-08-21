@@ -4,7 +4,10 @@
     },
     "keys": ["log_gaussian", "log_jacobian"],
     "scales": [-1.0, 1.0],
-    "window_size": 256,
+    "window_size": 1024,
+    "window_stride": 1024,
+    "xtick_values": [0.0, 262144, 524288, 786432],
+    "ytick_values": null,
     "display_name": "Action Entropy",
     "output_path": "10/entropy.pdf"
 }

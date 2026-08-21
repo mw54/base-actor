@@ -2,6 +2,6 @@
     "database_db": "/home/wentao/RNADaemon/data/test/test.db",
     "method_display": {"initial": "Initial", "unbiased": "Unbiased MD", "786432": "RNADaemon", "simrna": "SimRNA", "farfar2": "FARFAR2", "rhofold": "RhoFold+", "alphafold3": "AlphaFold 3", "trrosettarna": "trRosettaRNA"},
     "score_names": ["rmsd", "lddt", "tm-score", "ermsd", "inf", "mcq"],
-    "metric_display": {"RMSD": "RMSD", "lddt": "lDDT", "TM-score": "TM-score", "BARNABA-eRMSD": "eRMSD", "INF-ALL": "INF", "MCQ": "MCQ"},
+    "metric_display": {"RMSD": "RMSD", "lddt": "lDDT", "TM-score": "TM-Score", "BARNABA-eRMSD": "eRMSD", "INF-ALL": "INF", "MCQ": "MCQ"},
     "output_path": "10/models.csv"
 }

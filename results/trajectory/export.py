@@ -8,10 +8,9 @@ import io
 
 trajectories_pt = sys.argv[1]
 trajectory_json = sys.argv[2]
-database_db = sys.argv[3]
-output_dir = sys.argv[4]
+output_dir = sys.argv[3]
 
-database = sqlite3.connect(database_db)
+database = sqlite3.connect(configs["environment_params"]["database_db"])
 configs = json.load(open(trajectory_json, "r"))["simulation_params"]
 trajectories = torch.load(trajectories_pt, map_location="cpu", weights_only=False)
 for trajectory in trajectories:

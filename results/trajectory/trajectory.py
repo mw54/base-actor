@@ -138,7 +138,7 @@ class Environment:
 def main(queue_size, output_path, checkpoint, formatter_params, simulation_params, actor_params, critic_params, environment_params):
     trajectories = list()
     environment = Environment(formatter_params, simulation_params, actor_params, critic_params, checkpoint, **environment_params)
-    with tqdm(total=len(environment.queue), desc="Test") as pbar, mp.Manager() as manager:
+    with tqdm(total=len(environment.queue), desc="Trajectory") as pbar, mp.Manager() as manager:
         data_queue = manager.Queue(queue_size)
         environment.spawn(data_queue, dict(environment.device_workers))
         logger.info("simulations spawned")

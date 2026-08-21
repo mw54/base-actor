@@ -15,12 +15,12 @@ title = sys.argv[4]
 output_path = sys.argv[5]
 
 motifs = {
-    's': 'Stem',
-    'h': 'Hairpin',
-    'i': 'Bulge',
-    'm': 'Multiloop',
-    'f': 'Leader',
-    't': 'Trailer'
+    's': 'S',
+    'h': 'HL',
+    'i': 'IL',
+    'm': 'ML',
+    'f': '5\'L',
+    't': '3\'T'
 }
 
 def worker(args):
@@ -37,7 +37,7 @@ database = sqlite3.connect(database_db)
 tasks = database.execute("SELECT molecule, structure FROM structures WHERE type = 'reference'").fetchall()
 df = {"molecule": [], "motif": [], "proportion": []}
 with mp.Pool(num_workers) as pool:
-    for molecule, proportions in tqdm(pool.imap(worker, tasks), total=len(tasks), desc="Load"):
+    for molecule, proportions in tqdm(pool.imap(worker, tasks), total=len(tasks), desc="Structure"):
         for motif, proportion in proportions.items():
             df["molecule"].append(molecule)
             df["motif"].append(motif)
@@ -51,7 +51,6 @@ sns.boxplot(df, x="motif", y="proportion", showfliers=False, boxprops={'facecolo
 plt.xlabel("Motif")
 plt.ylabel("Proportion")
 plt.ylim(-0.05, 1.05)
-plt.xticks(rotation=30, ha='right')
 plt.title(title)
 plt.tight_layout()
 plt.savefig(output_path)

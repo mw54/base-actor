@@ -22,6 +22,6 @@ axis.set_xticklabels(axis.get_xticklabels(), rotation=30, ha='right')
 plt.ylabel(sys.argv[2])
 plt.xlabel("Step")
 if legend:
-    plt.colorbar(sm, ax=axis, label=hue_display, pad=0.02, shrink=0.8)
+    plt.colorbar(sm, ax=axis, label="Length", pad=0.02, shrink=0.8)
 plt.tight_layout()
 plt.savefig(output_path)

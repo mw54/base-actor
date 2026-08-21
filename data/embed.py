@@ -10,7 +10,7 @@ import json
 def onehot_encode(sequences:dict[str,str]):
     onehot = {'A': [1, 0, 0, 0], 'C': [0, 1, 0, 0], 'G': [0, 0, 1, 0], 'U': [0, 0, 0, 1]}
     encodings = dict()
-    for serial, sequence in tqdm(sequences.items(), desc="Onehot"):
+    for serial, sequence in tqdm(sequences.items(), desc="Embed One-Hot"):
         encoding = list()
         for residue in sequence:
             encoding.append(onehot[residue])
@@ -46,13 +46,13 @@ if __name__ == "__main__":
     ernie_embeddings = ernie_embed(sequences, configs["ernie_script"], configs["checkpoint_pt"], configs["ernie_args"], configs["device"])
 
     # update database
-    for serial, onehot_encoding in tqdm(onehot_encodings.items(), desc="Save"):
+    for serial, onehot_encoding in tqdm(onehot_encodings.items(), desc="Save One-Hot"):
         buffer = io.BytesIO()
         torch.save(onehot_encoding, buffer)
         onehot_encoding = buffer.getvalue()
         database.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "onehot", onehot_encoding))
 
-    for serial, ernie_embedding in tqdm(ernie_embeddings.items(), desc="Save"):
+    for serial, ernie_embedding in tqdm(ernie_embeddings.items(), desc="Save ERNIE"):
         buffer = io.BytesIO()
         torch.save(ernie_embedding, buffer)
         ernie_embedding = buffer.getvalue()

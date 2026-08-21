@@ -2,8 +2,6 @@ import formatter
 import torch
 import openmm.app as app
 import openmm.unit as unit
-import matplotlib.pyplot as plt
-import matplotlib.patheffects as pe
 from tqdm import tqdm
 import sqlite3
 import sys
@@ -75,25 +73,12 @@ def values(actor_params:dict, critic_params:str, checkpoint_pt:str, positions:to
         values.append(value)
     return torch.cat(values, dim=0)
 
-def plot(axes:torch.Tensor, landscape:torch.Tensor, trajectory:torch.Tensor, source:torch.Tensor, reference:torch.Tensor, levels:str, label:str, title:str, path:str):
-    plt.figure(figsize=(4, 3), dpi=300)
-    ct = plt.contourf(*[axis.cpu() for axis in axes], landscape.cpu(), levels=levels, cmap="viridis")
-    plt.plot(trajectory[:,0].cpu(), trajectory[:,1].cpu(), color="white", path_effects=[pe.Stroke(linewidth=2, foreground='dimgrey'), pe.Normal()], label="Trajectory")
-    plt.scatter(source[:,0].cpu(), source[:,1].cpu(), color="white", edgecolors="dimgrey", linewidth=0.3, marker="^", zorder=3, label="Initialization")
-    plt.scatter(reference[:,0].cpu(), reference[:,1].cpu(), color="white", edgecolors="dimgrey", linewidth=0.3, marker="s", zorder=3, label="Reference")
-    plt.colorbar(ct, label=label, pad=0.02, shrink=0.8)
-    plt.title(title)
-    plt.tight_layout()
-    plt.savefig(path)
-    plt.close()
-
-
 configs = json.load(open(sys.argv[1], "r"))
 database = sqlite3.connect(configs["database_db"])
 molecule_identifier = dict(database.execute("SELECT serial, identifier FROM molecules").fetchall())
 trajectories = torch.load(configs["trajectories_pt"], map_location="cpu", weights_only=False)
-
-for trajectory in tqdm(trajectories, desc="Plotting"):
+landscapes = list()
+for trajectory in tqdm(trajectories, desc="Landscape"):
     # load trajectory and reference structures
     identifier = molecule_identifier[trajectory["molecule"]]
     source_structure, = database.execute("SELECT structure FROM structures WHERE serial = ?", (trajectory["source"],)).fetchone()
@@ -133,5 +118,14 @@ for trajectory in tqdm(trajectories, desc="Plotting"):
         raise ValueError(f"invalid mode {configs['mode']}")
     landscape = landscape.reshape(axes[0].size(0), axes[0].size(1))
 
-    # plot landscape, trajectory and mark reference
-    plot(axes, landscape, trajectory, source, reference, **configs["plot_params"], title=identifier, path=f"{configs['output_dir']}/{configs['mode']}_{identifier}.pdf")
+    # save landscape data
+    landscapes.append({
+        "identifier": identifier,
+        "axes": axes,
+        "landscape": landscape,
+        "trajectory": trajectory,
+        "initialization": source,
+        "reference": reference
+    })    
+
+torch.save(landscapes, configs["output_path"])

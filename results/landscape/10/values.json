@@ -6,7 +6,7 @@
     "lag_frames": 1,
     "metric_name": "eRMSD",
     "device": "cuda:0",
-    "output_dir": "10",
+    "output_path": "10/values.pt",
     "formatter_params": {
         "metrics": {"RMSD": -1, "eRMSD": -1},
         "arguments": {"RMSD_heavy": true, "eRMSD_cutoff": 18},
@@ -36,9 +36,5 @@
     "meshgrid_params": {
         "num_samples": 12,
         "padding": 0.2
-    },
-    "plot_params": {
-        "levels": 25,
-        "label": "Mean Q-Value"
     }
 }

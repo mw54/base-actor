@@ -52,14 +52,14 @@ elif mode == "structure":
     train_data = dict(train_cursor.fetchall())
     test_data = dict(test_cursor.fetchall())
     processor = structure
-    label = "TM-score"
+    label = "TM-Score"
 else:
     raise ValueError(mode)
 
 tasks = [(train_key, train_value, test_key, test_value) for test_key, test_value in test_data.items() for train_key, train_value in train_data.items()]
 data = {"train": list(), "test": list(), "value": list()}
 with mp.Pool(num_workers) as pool:
-    for train_key, test_key, value in tqdm(pool.imap(processor, tasks), total=len(tasks), desc="Process"):
+    for train_key, test_key, value in tqdm(pool.imap(processor, tasks), total=len(tasks), desc="Leakage"):
         data["train"].append(train_key)
         data["test"].append(test_key)
         data["value"].append(value)
@@ -70,7 +70,7 @@ data = pd.DataFrame(data)
 data["identifier"] = data["test"].map(test_identifiers)
 data = data.sort_values("identifier")
 
-plt.figure(figsize=(5, 3), dpi=300)
+plt.figure(figsize=(6, 3), dpi=300)
 sns.stripplot(data, x="identifier", y="value", size=2.5)
 sns.boxplot(data, x="identifier", y="value", showfliers=False, boxprops={'facecolor': 'None'})
 plt.xlabel("Test Case")

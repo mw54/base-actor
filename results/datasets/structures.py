@@ -33,9 +33,8 @@ def worker(args):
         proportions = {motif: elements.count(code) / len(elements) for code, motif in motifs.items()}
     return molecule, proportions
 
-cursor = sqlite3.connect(database_db).cursor()
-cursor.execute("SELECT molecule, structure FROM structures WHERE type = 'reference'")
-tasks = cursor.fetchall()
+database = sqlite3.connect(database_db)
+tasks = database.execute("SELECT molecule, structure FROM structures WHERE type = 'reference'").fetchall()
 df = {"molecule": [], "motif": [], "proportion": []}
 with mp.Pool(num_workers) as pool:
     for molecule, proportions in tqdm(pool.imap(worker, tasks), total=len(tasks), desc="Load"):

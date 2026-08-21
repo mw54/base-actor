@@ -29,9 +29,9 @@ def evaluate(predictions:dict[int,str], reference:str, scores:list[str], metrics
 dfs = list()
 database = sqlite3.connect(configs["database_db"])
 references = database.execute("SELECT serial, identifier FROM molecules").fetchall()
-methods = ", ".join([f"'{method}'" for method in configs["method_display"].keys()])
+methods = str.join(", ", [f"'{method}'" for method in configs["method_display"].keys()])
 for molecule, identifier in tqdm(references, desc="Benchmark"):
-    reference = database.execute("SELECT structure FROM structures WHERE molecule = ? AND type = 'reference'", (molecule,)).fetchone()[0]
+    reference, = database.execute("SELECT structure FROM structures WHERE molecule = ? AND type = 'reference'", (molecule,))
     predictions = dict(database.execute(f"SELECT serial, structure FROM structures WHERE molecule = ? AND type IN ({methods})", (molecule,)).fetchall())
     data = evaluate(predictions, reference, configs["score_names"], list(configs["metric_display"].keys()))
     dfs.append(data)

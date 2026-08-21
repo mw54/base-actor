@@ -238,7 +238,7 @@ def main(model_queue, model_stop, data_queue, data_stop, actor_params, critic_pa
         batch = buffer.sample(trainer.device, trainer_batch)
         data = trainer.step(batch)
         buffer.fetch(data_queue, buffer_batch)
-        logger.info(f'step [{i + 1}/{stop_steps - start_steps}], {", ".join([f"{k}={v:.4g}" for k, v in data.items()])}')
+        logger.info(f'step [{i + 1}/{stop_steps - start_steps}], {str.join(", ", [f"{k}={v:.4g}" for k, v in data.items()])}')
 
         if (i + 1) % update_steps == 0:
             trainer.update(model_queue)

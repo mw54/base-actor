@@ -63,7 +63,7 @@ class Simulation:
     def observe(self, device:str):
         state = self.interface.state().to(device)
         metrics = self.interface.metrics()
-        logger.info(f"state observed, step={self.steps}/{self.horizon}, terminal={self.terminal}, {', '.join([f'{k}={v:.4g}' for k, v in metrics.items()])}")
+        logger.info(f"state observed, step={self.steps}/{self.horizon}, terminal={self.terminal}, {str.join(', ', [f'{k}={v:.4g}' for k, v in metrics.items()])}")
         return state, metrics
     
     def apply(self, action:torch.Tensor):

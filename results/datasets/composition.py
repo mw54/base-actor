@@ -9,11 +9,11 @@ marker_size = float(sys.argv[2])
 title = sys.argv[3]
 output_path = sys.argv[4]
 
-cursor = sqlite3.connect(database_db).cursor()
-cursor.execute("SELECT sequence FROM molecules")
+database = sqlite3.connect(database_db)
+sequences, = zip(*database.execute("SELECT sequence FROM molecules").fetchall())
 
 df = {"base": [], "proportion": []}
-for sequence, in cursor.fetchall():
+for sequence in sequences:
     for base in ["A", "C", "G", "U"]:
         df["base"].append(base)
         df["proportion"].append(sequence.count(base) / len(sequence))

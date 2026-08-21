@@ -148,13 +148,9 @@ if __name__ == "__main__":
     )
 
     # get sequences to process
-    conn = sqlite3.connect(configs["database_db"])
-    cursor = conn.cursor()
-    cursor.execute("SELECT serial, sequence FROM molecules")
-    sequences = dict(cursor.fetchall())
-
-    cursor.execute("SELECT molecule FROM structures WHERE type = ?", (configs["structure_type"]))
-    existing = [k[0] for k in cursor.fetchall()]
+    database = sqlite3.connect(configs["database_db"])
+    sequences = dict(database.execute("SELECT serial, sequence FROM molecules").fetchall())
+    existing, = zip(*database.execute("SELECT molecule FROM structures WHERE type = ?", (configs["structure_type"])).fetchall())
     sequences = {k: v for k, v in sequences.items() if k not in existing}
 
     # initialize objects
@@ -163,6 +159,6 @@ if __name__ == "__main__":
     with mp.Pool(configs["num_workers"]) as pool:
         for serial, frames in tqdm(pool.imap_unordered(worker.process, sequences.items()), total=len(sequences), desc="Sample"):
             for frame in frames:
-                cursor.execute(f"INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, configs["structure_type"], frame.getvalue()))
-            conn.commit()
+                database.execute(f"INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, configs["structure_type"], frame.getvalue()))
+            database.commit()
 

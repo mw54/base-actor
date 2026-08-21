@@ -96,9 +96,13 @@ trajectories = torch.load(configs["trajectories_pt"], map_location="cpu", weight
 for trajectory in tqdm(trajectories, desc="Plotting"):
     # load trajectory and reference structures
     identifier = molecule_identifier[trajectory["molecule"]]
-    source_structure = app.PDBFile(io.StringIO(database.execute("SELECT structure FROM structures WHERE serial = ?", (trajectory["source"],)).fetchone()[0]))
-    reference_structure = app.PDBFile(io.StringIO(database.execute("SELECT structure FROM structures WHERE molecule = ? AND type = 'reference'", (trajectory["molecule"],)).fetchone()[0]))
-    embedding_tensor = torch.load(io.BytesIO(database.execute("SELECT embedding FROM embeddings WHERE serial = ?", (trajectory["embedding"],)).fetchone()[0]), map_location="cpu", weights_only=False)
+    source_structure, = database.execute("SELECT structure FROM structures WHERE serial = ?", (trajectory["source"],)).fetchone()
+    reference_structure, = database.execute("SELECT structure FROM structures WHERE molecule = ? AND type = 'reference'", (trajectory["molecule"],)).fetchone()
+    embedding_tensor, = database.execute("SELECT embedding FROM embeddings WHERE serial = ?", (trajectory["embedding"],)).fetchone()
+    
+    source_structure = app.PDBFile(io.StringIO(source_structure))
+    reference_structure = app.PDBFile(io.StringIO(reference_structure))
+    embedding_tensor = torch.load(io.BytesIO(embedding_tensor), map_location="cpu", weights_only=False)
     reference_structure = formatter.match(reference_structure, source_structure)
     context = formatter.Context(reference_structure, embedding_tensor, **configs["formatter_params"], device=configs["device"])
 

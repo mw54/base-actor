@@ -134,24 +134,22 @@ if __name__ == "__main__":
     database_db = sys.argv[2]
     files = glob.glob(input_files)
     processor = Processor(310, 1.3, 1.0, 0.001, 'CUDA')
-    conn = sqlite3.connect(database_db)
-    cursor = conn.cursor()
+    database = sqlite3.connect(database_db)
     with mp.Pool(4) as pool:
         for args in tqdm(pool.imap_unordered(worker, files), total=len(files), desc="Append"):
             if args is not None:
                 metadata, structure = args
-                cursor.execute("INSERT INTO molecules (database, identifier, description, length, sequence) VALUES ('PDB', ?, ?, ?, ?)", metadata)
-                serial = cursor.lastrowid
-                cursor.execute("INSERT INTO weights (molecule, type, weight) VALUES (?, ?, ?)", (serial, "uniform", 1.0))
-                cursor.execute("INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, "reference", structure))
+                serial = database.execute("INSERT INTO molecules (database, identifier, description, length, sequence) VALUES ('PDB', ?, ?, ?, ?)", metadata).lastrowid
+                database.execute("INSERT INTO weights (molecule, type, weight) VALUES (?, ?, ?)", (serial, "uniform", 1.0))
+                database.execute("INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, "reference", structure))
 
     # deduplicate entries based on sequence identity
-    cursor.execute("SELECT serial FROM molecules WHERE serial NOT IN (SELECT MIN(serial) FROM molecules GROUP BY sequence)")
-    duplicates = str.join(", ", [str(k[0]) for k in cursor.fetchall()])
-    cursor.execute(f"DELETE FROM weights WHERE molecule IN ({duplicates})")
-    cursor.execute(f"DELETE FROM embeddings WHERE molecule IN ({duplicates})")
-    cursor.execute(f"DELETE FROM structures WHERE molecule IN ({duplicates})")
-    cursor.execute(f"DELETE FROM molecules WHERE serial IN ({duplicates})")
+    duplicates, = zip(*database.execute("SELECT serial FROM molecules WHERE serial NOT IN (SELECT MIN(serial) FROM molecules GROUP BY sequence)").fetchall())
+    duplicates = str.join(", ", [str(k) for k in duplicates])
+    database.execute(f"DELETE FROM weights WHERE molecule IN ({duplicates})")
+    database.execute(f"DELETE FROM embeddings WHERE molecule IN ({duplicates})")
+    database.execute(f"DELETE FROM structures WHERE molecule IN ({duplicates})")
+    database.execute(f"DELETE FROM molecules WHERE serial IN ({duplicates})")
     logger.warning(f"removed {duplicates.count(", ") + 1} duplicate molecules based on sequence identity, serials={duplicates}")
 
-    conn.commit()
+    database.commit()

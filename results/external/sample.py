@@ -82,9 +82,8 @@ if __name__ == "__main__":
     )
 
     # get sequences to process
-    cursor = sqlite3.connect(configs["database_db"]).cursor()
-    cursor.execute("SELECT serial, sequence FROM molecules")
-    sequences = cursor.fetchall()
+    database = sqlite3.connect(configs["database_db"])
+    sequences = database.execute("SELECT serial, sequence FROM molecules").fetchall()
 
     sampler = Sampler(**configs["sampler_configs"])
     with mp.Pool(configs["num_workers"]) as pool:

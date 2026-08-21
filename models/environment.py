@@ -38,7 +38,7 @@ class Worker(mp.Process):
 class Environment:
     def __init__(self, formatter_params, simulation_params, actor_params, database_db, weight_type, embedding_type, source_types, reference_type, device_workers, device):
         # register parameters
-        self.cursor = sqlite3.connect(database_db).cursor()
+        self.database = sqlite3.connect(database_db)
         self.weight_type = weight_type
         self.embedding_type = embedding_type
         self.source_types = source_types
@@ -94,20 +94,20 @@ class Environment:
     
     def spawn(self, data_queue, device_workers):
         for device, slots in device_workers.items():
-            self.cursor.execute("""
+            cursor = self.database.execute("""
                 SELECT molecules.serial, weights.weight
                 FROM molecules
                 JOIN weights ON weights.molecule = molecules.serial
                 WHERE weights.type = ?
             """, (self.weight_type,))
-            molecule_serials, molecule_weights = zip(*self.cursor.fetchall())
+            molecule_serials, molecule_weights = zip(*cursor.fetchall())
             source_types = list(self.source_types.keys())
             table_weights = list(self.source_types.values())
             molecule_serials = random.choices(molecule_serials, weights=molecule_weights, k=slots)
             source_types = random.choices(source_types, weights=table_weights, k=slots)
 
             for molecule_serial, source_type in zip(molecule_serials, source_types):
-                self.cursor.execute("""
+                cursor = self.database.execute("""
                     WITH
                         embedding AS (SELECT * FROM embeddings WHERE molecule = ? AND type = ?),
                         source AS (SELECT * FROM structures WHERE molecule = ? AND type = ?),
@@ -119,7 +119,7 @@ class Environment:
                     ORDER BY RANDOM()
                     LIMIT 1
                 """, (molecule_serial, self.embedding_type, molecule_serial, source_type, molecule_serial, self.reference_type))
-                source_serial, source_structure, reference_serial, reference_structure, embedding_tensor = self.cursor.fetchone()
+                source_serial, source_structure, reference_serial, reference_structure, embedding_tensor = cursor.fetchone()
                 params = {
                     "source_structure": source_structure,
                     "reference_structure": reference_structure,
@@ -162,6 +162,6 @@ def main(model_queue, model_stop, data_queue, data_stop, formatter_params, simul
         device_workers = environment.join()
         if device_workers:
             environment.spawn(data_queue, device_workers)
-            logger.info(f"simulations respawned, {', '.join(f'{k}={v}' for k, v in device_workers.items())} ")
+            logger.info(f"simulations respawned, {str.join(', ', [f'{k}={v}' for k, v in device_workers.items()])}")
         else:
             logger.debug("no simulations joined")

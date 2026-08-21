@@ -81,9 +81,8 @@ if __name__ == "__main__":
     )
 
     # get structures to process
-    cursor = sqlite3.connect(configs["database_db"]).cursor()
-    cursor.execute("SELECT molecule, structure FROM structures WHERE type = ?", (configs["structure_type"],))
-    structures = cursor.fetchall()
+    database = sqlite3.connect(configs["database_db"])
+    structures = database.execute("SELECT molecule, structure FROM structures WHERE type = ?", (configs["structure_type"],)).fetchall()
 
     simulator = Simulator(**configs["simulator_configs"])
     with mp.Pool(configs["num_workers"]) as pool:

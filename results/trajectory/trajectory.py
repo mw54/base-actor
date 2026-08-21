@@ -41,12 +41,12 @@ class Worker(mp.Process):
 class Environment:
     def __init__(self, formatter_params, simulation_params, actor_params, critic_params, checkpoint, database_db, embedding_type, source_type, reference_type, device_workers, device):
         # register parameters
-        self.cursor = sqlite3.connect(database_db).cursor()
+        self.database = sqlite3.connect(database_db)
         self.formatter_params = formatter_params
         self.simulation_params = simulation_params
         
         # prepare data
-        self.cursor.execute(f"""
+        self.queue = self.database.execute(f"""
             WITH
                 embedding AS (SELECT * FROM embeddings WHERE type = ?),
                 source AS (SELECT * FROM structures WHERE type = ?),
@@ -56,8 +56,7 @@ class Environment:
             JOIN embedding on molecules.serial = embedding.molecule
             JOIN source ON molecules.serial = source.molecule
             JOIN reference ON molecules.serial = reference.molecule
-        """, (embedding_type, source_type, reference_type))
-        self.queue = self.cursor.fetchall()
+        """, (embedding_type, source_type, reference_type)).fetchall()
 
         # load agent
         self.actor = agent.Actor(**actor_params).eval().to(device)

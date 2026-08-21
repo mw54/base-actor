@@ -4,11 +4,11 @@ import pdbfixer as pf
 import openmm as mm
 import openmm.app as app
 import openmm.unit as unit
-import glob
 import io
 import sys
 import sqlite3
 import logging
+import json
 import os
 
 logging.basicConfig(
@@ -87,9 +87,9 @@ class Processor:
 
         return structure
         
-def worker(path):
+def worker(args):
+    path, serial = args
     try:
-        serial = int(path.split("/")[-1].split(".")[0])
         structure = processor.model_structure(path)
         logger.info(f"processed {path} successfully")
         return serial, structure.getvalue()
@@ -98,18 +98,13 @@ def worker(path):
         return None
 
 if __name__ == "__main__":
-    input_files = sys.argv[1]
-    database_db = sys.argv[2]
-    structure_type = sys.argv[3]
-    num_workers = int(sys.argv[4])
-    files = glob.glob(input_files)
+    configs = json.load(open(sys.argv[1], "r"))
     processor = Processor(310, 1.3, 1.0, 0.001, 'CUDA')
-    conn = sqlite3.connect(database_db)
-    cursor = conn.cursor()
-    with mp.Pool(num_workers) as pool:
-        for args in tqdm(pool.imap_unordered(worker, files), total=len(files), desc="Append"):
+    database = sqlite3.connect(configs["database_db"])
+    with mp.Pool(configs["num_workers"]) as pool:
+        for args in tqdm(pool.imap_unordered(worker, configs["structure_molecule"].items()), total=len(configs["structure_molecule"]), desc="Append"):
             if args is not None:
                 serial, structure = args
-                cursor.execute("INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, structure_type, structure))
+                database.execute("INSERT INTO structures (molecule, type, structure) VALUES (?, ?, ?)", (serial, configs["structure_type"], structure))
 
-    conn.commit()
+    database.commit()

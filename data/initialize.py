@@ -1,8 +1,7 @@
 import sqlite3
 import sys
 
-conn = sqlite3.connect(sys.argv[1])
-cursor = conn.cursor()
+database = sqlite3.connect(sys.argv[1])
 
 query = """
     CREATE TABLE molecules (serial INTEGER PRIMARY KEY, database TEXT, identifier TEXT, description TEXT, length INTEGER NOT NULL, sequence TEXT NOT NULL);
@@ -11,5 +10,5 @@ query = """
     CREATE TABLE structures (serial INTEGER PRIMARY KEY, molecule INTEGER NOT NULL, type TEXT NOT NULL, structure BLOB NOT NULL, FOREIGN KEY(molecule) REFERENCES molecules(serial));
 """
 
-cursor.executescript(query)
-conn.commit()
+database.executescript(query)
+database.commit()

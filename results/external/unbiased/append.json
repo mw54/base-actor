@@ -1,0 +1,21 @@
+{
+    "database_db": "/home/wentao/RNADaemon/data/test/test.db",
+    "structure_type": "unbiased",
+    "num_workers": 4,
+    "structure_molecule": {
+        "/home/wentao/RNADaemon/results/external/unbiased/1.pdb": 1,
+        "/home/wentao/RNADaemon/results/external/unbiased/2.pdb": 2,
+        "/home/wentao/RNADaemon/results/external/unbiased/3.pdb": 3,
+        "/home/wentao/RNADaemon/results/external/unbiased/4.pdb": 4,
+        "/home/wentao/RNADaemon/results/external/unbiased/5.pdb": 5,
+        "/home/wentao/RNADaemon/results/external/unbiased/6.pdb": 6,
+        "/home/wentao/RNADaemon/results/external/unbiased/7.pdb": 7,
+        "/home/wentao/RNADaemon/results/external/unbiased/8.pdb": 8,
+        "/home/wentao/RNADaemon/results/external/unbiased/9.pdb": 9,
+        "/home/wentao/RNADaemon/results/external/unbiased/10.pdb": 10,
+        "/home/wentao/RNADaemon/results/external/unbiased/11.pdb": 11,
+        "/home/wentao/RNADaemon/results/external/unbiased/12.pdb": 12,
+        "/home/wentao/RNADaemon/results/external/unbiased/13.pdb": 13,
+        "/home/wentao/RNADaemon/results/external/unbiased/14.pdb": 14
+    }
+}

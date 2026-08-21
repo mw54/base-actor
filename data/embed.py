@@ -36,12 +36,10 @@ def ernie_embed(sequences:dict[str,str], ernie_script:str, checkpoint_pt:str, er
 
 if __name__ == "__main__":
     configs = json.load(open(sys.argv[1], "r"))
-    conn = sqlite3.connect(configs["database_db"])
-    cursor = conn.cursor()
+    database = sqlite3.connect(configs["database_db"])
     
     # retrieve sequences to embed
-    cursor.execute("SELECT serial, sequence FROM molecules")
-    sequences = dict(cursor.fetchall())
+    sequences = dict(database.execute("SELECT serial, sequence FROM molecules").fetchall())
 
     # onehot encode and ERNIE embed
     onehot_encodings = onehot_encode(sequences)
@@ -52,12 +50,12 @@ if __name__ == "__main__":
         buffer = io.BytesIO()
         torch.save(onehot_encoding, buffer)
         onehot_encoding = buffer.getvalue()
-        cursor.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "onehot", onehot_encoding))
+        database.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "onehot", onehot_encoding))
 
     for serial, ernie_embedding in tqdm(ernie_embeddings.items(), desc="Save"):
         buffer = io.BytesIO()
         torch.save(ernie_embedding, buffer)
         ernie_embedding = buffer.getvalue()
-        cursor.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "ernie", ernie_embedding))
+        database.execute(f"INSERT INTO embeddings (molecule, type, embedding) VALUES (?, ?, ?)", (serial, "ernie", ernie_embedding))
 
-    conn.commit()
+    database.commit()

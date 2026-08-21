@@ -43,7 +43,8 @@ RNADaemon/
     │   └── history.py           # Plot training metrics versus training steps
     ├── trajectory/              # Collect full trajectories on the test set
     │   ├── trajectory.py        # Multi-process trajectory collection
-    │   └── append.py            # Add best-scoring frame per trajectory to test database
+    │   ├── append.py            # Add best-scoring frame per trajectory to test database
+    │   └── export.py            # Export collected trajectory and topology
     ├── external/                # Baseline predictions (AlphaFold3, FARFAR2, RhoFold, etc.)
     │   ├── sample.py            # Run SimRNA baseline
     │   ├── simulate.py          # Run unbiased MD baseline
